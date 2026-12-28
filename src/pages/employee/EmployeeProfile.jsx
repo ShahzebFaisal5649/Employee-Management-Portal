@@ -1,120 +1,71 @@
-// src/pages/employee/EmployeeProfile.jsx
 import { useState } from "react";
 import useUserContext from "../../hooks/useUserContext";
-import { updateEmployee } from "../../services/db";
+import { updateEmployee, changePassword } from "../../services/db";
 
 export default function EmployeeProfile() {
     const { currentUser, handleLoginSuccess } = useUserContext();
-
     const [isEditing, setIsEditing] = useState(false);
-    const [name, setName] = useState(currentUser?.name || "");
+    const [name, setName] = useState(currentUser.name);
+    const [pw, setPw] = useState({ current: "", next: "" });
     const [message, setMessage] = useState({ text: "", isError: false });
-    const [saving, setSaving] = useState(false);
 
-    const displayQuota = Math.max(0, currentUser?.leaveQuota ?? 15);
+    const quota = Math.max(0, currentUser.leaveQuota ?? 15);
 
-    const handleSave = async (e) => {
+    const save = async (e) => {
         e.preventDefault();
-        setMessage({ text: "", isError: false });
-        setSaving(true);
-
-        const updated = {
-            ...currentUser,
-            name: name.trim(),
-        };
-
-        await updateEmployee(updated);
+        if (!name.trim()) return setMessage({ text: "Name cannot be empty.", isError: true });
+        const updated = await updateEmployee({ id: currentUser.id, email: currentUser.email, name: name.trim() });
         handleLoginSuccess(updated);
-        setMessage({ text: "Profile updated successfully.", isError: false });
+        setMessage({ text: "Profile updated.", isError: false });
         setIsEditing(false);
-        setSaving(false);
     };
 
-    const handleCancel = () => {
-        setName(currentUser?.name || "");
-        setMessage({ text: "", isError: false });
-        setIsEditing(false);
+    const savePassword = async (e) => {
+        e.preventDefault();
+        if (pw.next.trim().length < 6) return setMessage({ text: "New password must be at least 6 characters.", isError: true });
+        try {
+            await changePassword(currentUser.id, pw.current, pw.next.trim());
+            setPw({ current: "", next: "" });
+            setMessage({ text: "Password changed.", isError: false });
+        } catch (err) {
+            setMessage({ text: err.message, isError: true });
+        }
     };
 
     return (
-        <div className="max-w-xl space-y-6">
-            <div>
-                <h2 className="text-xl font-bold text-slate-800">My Profile</h2>
-                <p className="text-sm text-slate-500 mt-0.5">View and update your account information.</p>
-            </div>
-
-            {message.text && (
-                <div className={`px-4 py-3 rounded-lg border text-sm ${
-                    message.isError
-                        ? "bg-red-50 border-red-200 text-red-700"
-                        : "bg-green-50 border-green-200 text-green-700"
-                }`}>
-                    {message.text}
-                </div>
-            )}
-
-            {!isEditing ? (
-                <div className="bg-white border border-slate-200 rounded-xl shadow-sm divide-y divide-slate-100">
-                    <Row label="Full Name"      value={currentUser?.name} />
-                    <Row label="Email"          value={currentUser?.email} />
-                    <Row label="Role"           value={currentUser?.role} />
-                    <Row label="Leave Quota"    value={`${displayQuota} day${displayQuota !== 1 ? "s" : ""} remaining`} />
-
-                    <div className="px-5 py-4">
-                        <button
-                            id="edit-profile-btn"
-                            onClick={() => setIsEditing(true)}
-                            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-sm font-semibold rounded-lg transition-colors"
-                        >
-                            Edit Profile
-                        </button>
-                    </div>
-                </div>
-            ) : (
-                <form onSubmit={handleSave} className="bg-white border border-slate-200 rounded-xl shadow-sm p-6 space-y-4">
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Full Name</label>
-                        <input
-                            type="text"
-                            required
-                            value={name}
-                            onChange={e => setName(e.target.value)}
-                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-300"
-                        />
-                    </div>
-
-                    <p className="text-xs text-slate-400">
-                        Email and password can only be changed by HR.
-                    </p>
-
-                    <div className="flex gap-3 pt-1">
-                        <button
-                            type="button"
-                            onClick={handleCancel}
-                            className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium text-sm hover:bg-slate-50 transition-colors"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            id="save-profile-btn"
-                            disabled={saving}
-                            className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm transition-colors disabled:opacity-50"
-                        >
-                            {saving ? "Saving..." : "Save Changes"}
-                        </button>
-                    </div>
+        <div className="stack narrow">
+            <div className="page-head"><div><h1>Profile</h1><p className="muted">Your account details.</p></div></div>
+            {message.text && <p className={`note ${message.isError ? "bad" : "success"}`} role="status">{message.text}</p>}
+            <section className="card">
+                {!isEditing ? (
+                    <>
+                        <dl className="details">
+                            <dt>Name</dt><dd>{currentUser.name}</dd>
+                            <dt>Email</dt><dd>{currentUser.email}</dd>
+                            <dt>Department</dt><dd>{currentUser.department || "Unassigned"}</dd>
+                            <dt>Leave balance</dt><dd>{quota} day{quota !== 1 ? "s" : ""}</dd>
+                        </dl>
+                        <button id="edit-profile-btn" className="btn" onClick={() => setIsEditing(true)}>Edit name</button>
+                    </>
+                ) : (
+                    <form onSubmit={save} className="stack-sm">
+                        <label>Full name<input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /></label>
+                        <p className="muted">Email can only be changed by HR.</p>
+                        <div className="actions">
+                            <button type="button" className="btn ghost" onClick={() => { setName(currentUser.name); setIsEditing(false); }}>Cancel</button>
+                            <button type="submit" id="save-profile-btn" className="btn">Save</button>
+                        </div>
+                    </form>
+                )}
+            </section>
+            <section className="card">
+                <h2>Change password</h2>
+                <form onSubmit={savePassword} className="stack-sm">
+                    <label>Current password<input type="password" autoComplete="current-password" required value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></label>
+                    <label>New password<input type="password" autoComplete="new-password" required value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></label>
+                    <button type="submit" className="btn ghost">Change password</button>
                 </form>
-            )}
-        </div>
-    );
-}
-
-function Row({ label, value }) {
-    return (
-        <div className="flex items-center justify-between px-5 py-3.5">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider w-36 shrink-0">{label}</span>
-            <span className="text-sm text-slate-700 text-right">{value}</span>
+            </section>
         </div>
     );
 }

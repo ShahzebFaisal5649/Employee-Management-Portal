@@ -1,50 +1,44 @@
-import { createContext, useState } from "react";
-import { openDB } from "../services/db"; 
+import { createContext, useCallback, useEffect, useState } from "react";
+import { getUser, initDB } from "../services/db";
 
 export const UserContext = createContext(null);
+const KEY = "emp_session";
+
+// Only the account id is kept in storage; name and role are always read from the database.
+function savedId() {
+    try { return JSON.parse(localStorage.getItem(KEY))?.id ?? null; } catch { return null; }
+}
 
 export function UserContextProvider({ children }) {
-    const [currentUser, setCurrentUser] = useState(() => {
-        const saved = localStorage.getItem("emp_session");
-        return saved ? JSON.parse(saved) : null;
-    });
+    const [currentUser, setCurrentUser] = useState(null);
+    const [status, setStatus] = useState("loading");
 
-    const handleLoginSuccess = (user) => {
+    const handleLoginSuccess = useCallback((user) => {
         setCurrentUser(user);
-        localStorage.setItem("emp_session", JSON.stringify(user));
-    };
+        localStorage.setItem(KEY, JSON.stringify({ id: user.id }));
+    }, []);
 
-    const handleLogout = () => {
+    const handleLogout = useCallback(() => {
         setCurrentUser(null);
-        localStorage.removeItem("emp_session");
-    };
+        localStorage.removeItem(KEY);
+    }, []);
 
-    const refreshCurrentUser = async () => {
-        if (currentUser) {
-            const db = await openDB();
-            const transaction = db.transaction("users", "readonly");
-            const store = transaction.objectStore("users");
-            
-            // Fetch the updated record matching the active user's ID
-            const request = store.get(currentUser.id);
-            request.onsuccess = () => {
-                if (request.result) {
-                    setCurrentUser(request.result);
-                    localStorage.setItem("emp_session", JSON.stringify(request.result));
-                }
-            };
-        }
-    };
+    const refreshCurrentUser = useCallback(async () => {
+        const id = savedId();
+        const user = id ? await getUser(id) : null;
+        if (user) handleLoginSuccess(user);
+        else handleLogout();
+    }, [handleLoginSuccess, handleLogout]);
 
-    const value = {
-        currentUser,
-        handleLoginSuccess,
-        handleLogout,
-        refreshCurrentUser
-    };
+    useEffect(() => {
+        initDB()
+            .then(refreshCurrentUser)
+            .then(() => setStatus("ready"))
+            .catch((e) => { console.error(e); setStatus("error"); });
+    }, [refreshCurrentUser]);
 
     return (
-        <UserContext.Provider value={value}>
+        <UserContext.Provider value={{ currentUser, status, handleLoginSuccess, handleLogout, refreshCurrentUser }}>
             {children}
         </UserContext.Provider>
     );

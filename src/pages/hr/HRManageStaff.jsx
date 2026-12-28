@@ -1,324 +1,174 @@
-// src/pages/hr/HRManageStaff.jsx
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { getAllEmployees, addNewEmployee, deleteEmployee, updateEmployee } from "../../services/db";
+import { downloadCSV } from "../../utils/dates";
+import Modal from "../../components/Modal";
 
-// ─── Confirm Delete Modal ────────────────────────────────────────────────────
-function ConfirmDeleteModal({ employeeName, onConfirm, onCancel }) {
-    useEffect(() => {
-        const handleKey = (e) => { if (e.key === "Escape") onCancel(); };
-        window.addEventListener("keydown", handleKey);
-        return () => window.removeEventListener("keydown", handleKey);
-    }, [onCancel]);
+const DEPARTMENTS = ["Engineering", "Design", "Finance", "Support", "Sales", "Operations"];
+const EMPTY = { name: "", email: "", password: "", department: DEPARTMENTS[0], leaveQuota: 15 };
 
+// Returns an error message, or "" when the form is valid.
+function problem(form, needsPassword) {
+    if (!form.name.trim()) return "Enter a name.";
+    if (!form.email.trim().toLowerCase().endsWith("@example.com")) return "Email must use the @example.com domain (demo addresses only).";
+    if ((needsPassword || form.password) && form.password.trim().length < 6) return "Password must be at least 6 characters.";
+    const quota = Number(form.leaveQuota);
+    if (!Number.isInteger(quota) || quota < 0 || quota > 60) return "Leave quota must be a whole number from 0 to 60.";
+    return "";
+}
+
+const clean = (form) => ({
+    name: form.name.trim(),
+    email: form.email.trim().toLowerCase(),
+    department: form.department,
+    leaveQuota: Number(form.leaveQuota),
+    password: form.password.trim(),
+});
+
+function Fields({ form, setForm, passwordLabel }) {
+    const bind = (key) => ({ value: form[key], onChange: (e) => setForm({ ...form, [key]: e.target.value }) });
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30" onClick={onCancel}>
-            <div className="bg-white rounded-xl shadow-lg p-6 w-full max-w-sm mx-4 border border-slate-200" onClick={e => e.stopPropagation()}>
-                <h2 className="text-base font-bold text-slate-800 mb-1">Remove employee?</h2>
-                <p className="text-sm text-slate-500 mb-5">
-                    This will permanently delete <strong className="text-slate-700">{employeeName}</strong> from the system and cannot be undone.
-                </p>
-                <div className="flex gap-3">
-                    <button onClick={onCancel} className="flex-1 px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium text-sm hover:bg-slate-50 transition-colors">Cancel</button>
-                    <button id="confirm-delete-emp-btn" onClick={onConfirm} className="flex-1 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold text-sm transition-colors">Remove</button>
-                </div>
-            </div>
-        </div>
+        <>
+            <label>Full name<input required maxLength={60} {...bind("name")} /></label>
+            <label>Email<input type="email" required placeholder="name@example.com" {...bind("email")} /></label>
+            <label>{passwordLabel}<input type="password" autoComplete="new-password" placeholder="At least 6 characters" {...bind("password")} /></label>
+            <label>Department<select {...bind("department")}>{DEPARTMENTS.map((d) => <option key={d}>{d}</option>)}</select></label>
+            <label>Leave quota (days)<input type="number" min={0} max={60} required {...bind("leaveQuota")} /></label>
+        </>
     );
 }
 
-// ─── Edit Employee Modal ─────────────────────────────────────────────────────
-function EditEmployeeModal({ employee, onSave, onClose }) {
-    const [name, setName] = useState(employee.name);
-    const [email, setEmail] = useState(employee.email);
-    const [password, setPassword] = useState("");
-    const [quota, setQuota] = useState(employee.leaveQuota ?? 15);
+function EditEmployeeModal({ employee, onSaved, onClose }) {
+    const [form, setForm] = useState({ ...EMPTY, ...employee, password: "" });
     const [error, setError] = useState("");
 
-    useEffect(() => {
-        const handleKey = (e) => { if (e.key === "Escape") onClose(); };
-        window.addEventListener("keydown", handleKey);
-        return () => window.removeEventListener("keydown", handleKey);
-    }, [onClose]);
-
-    const handleSubmit = async (e) => {
+    const submit = async (e) => {
         e.preventDefault();
-        setError("");
-        if (!email.toLowerCase().endsWith("@example.com")) {
-            setError("Email must use the @example.com domain.");
-            return;
+        const issue = problem(form, false);
+        if (issue) return setError(issue);
+        try {
+            const changes = { id: employee.id, ...clean(form) };
+            if (!changes.password) delete changes.password;
+            await updateEmployee(changes);
+            onSaved(changes.name);
+        } catch (err) {
+            setError(err.message);
         }
-        const updated = {
-            ...employee,
-            name: name.trim(),
-            email: email.toLowerCase().trim(),
-            leaveQuota: parseInt(quota, 10) || 0,
-        };
-        if (password.trim().length > 0) {
-            if (password.trim().length < 6) { setError("Password must be at least 6 characters."); return; }
-            updated.password = password.trim();
-        }
-        await onSave(updated);
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30" onClick={onClose}>
-            <div className="bg-white rounded-xl shadow-lg p-6 w-full max-w-md mx-4 border border-slate-200" onClick={e => e.stopPropagation()}>
-                <h2 className="text-base font-bold text-slate-800 mb-1">Edit employee</h2>
-                <p className="text-sm text-slate-500 mb-4">Updating details for <strong className="text-slate-700">{employee.name}</strong>.</p>
-
-                {error && (
-                    <div className="px-3 py-2 text-sm rounded-lg mb-4 bg-red-50 border border-red-200 text-red-700">{error}</div>
-                )}
-
-                <form onSubmit={handleSubmit} className="space-y-3">
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Full Name</label>
-                        <input type="text" required value={name} onChange={e => setName(e.target.value)}
-                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-300" />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Email Address</label>
-                        <input type="email" required value={email} onChange={e => setEmail(e.target.value)}
-                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-300" />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
-                            New Password <span className="text-slate-400 font-normal normal-case">(leave blank to keep current)</span>
-                        </label>
-                        <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Min 6 characters"
-                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-300" />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Leave Quota (days)</label>
-                        <input type="number" required min={0} value={quota} onChange={e => setQuota(e.target.value)}
-                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-300" />
-                    </div>
-                    <div className="flex gap-3 pt-2">
-                        <button type="button" onClick={onClose} className="flex-1 px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-medium text-sm hover:bg-slate-50 transition-colors">Cancel</button>
-                        <button type="submit" id="save-edit-emp-btn" className="flex-1 px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm transition-colors">Save Changes</button>
-                    </div>
-                </form>
-            </div>
-        </div>
+        <Modal title="Edit employee" onClose={onClose}>
+            {error && <p className="note bad" role="alert">{error}</p>}
+            <form onSubmit={submit} className="stack-sm">
+                <Fields form={form} setForm={setForm} passwordLabel="New password (blank keeps current)" />
+                <div className="actions">
+                    <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+                    <button type="submit" id="save-edit-emp-btn" className="btn">Save changes</button>
+                </div>
+            </form>
+        </Modal>
     );
 }
 
-// ─── Main Component ──────────────────────────────────────────────────────────
 export default function HRManageStaff() {
-    const [staffList, setStaffList] = useState([]);
-    const [name, setName] = useState("");
-    const [email, setEmail] = useState("");
-    const [password, setPassword] = useState("");
-    const [quota, setQuota] = useState(15);
-    const [formMessage, setFormMessage] = useState({ text: "", isError: false });
-
-    const [searchQuery, setSearchQuery] = useState("");
+    const [staff, setStaff] = useState(null);
+    const [form, setForm] = useState(EMPTY);
+    const [message, setMessage] = useState({ text: "", isError: false });
+    const [search, setSearch] = useState("");
     const [quotaFilter, setQuotaFilter] = useState("all");
-
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [editTarget, setEditTarget] = useState(null);
 
-    async function loadRoster() {
-        const staff = await getAllEmployees();
-        setStaffList(staff);
-    }
+    const load = useCallback(() => getAllEmployees().then(setStaff), []);
+    useEffect(() => { load(); }, [load]);
 
-    useEffect(() => { loadRoster(); }, []);
-
-    const filteredStaff = staffList.filter(emp => {
-        const matchesSearch =
-            emp.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            emp.email.toLowerCase().includes(searchQuery.toLowerCase());
-        const q = emp.leaveQuota ?? 0;
-        const matchesQuota =
-            quotaFilter === "all"  ? true :
-            quotaFilter === "high" ? q >= 10 :
-            quotaFilter === "low"  ? q < 10 && q > 0 :
-            q === 0;
-        return matchesSearch && matchesQuota;
+    const list = staff || [];
+    const q = search.trim().toLowerCase();
+    const filtered = list.filter((emp) => {
+        const quota = emp.leaveQuota ?? 0;
+        const inQuota = quotaFilter === "all" ? true : quotaFilter === "high" ? quota >= 10 : quotaFilter === "low" ? quota < 10 && quota > 0 : quota === 0;
+        return inQuota && `${emp.name} ${emp.email} ${emp.department || ""}`.toLowerCase().includes(q);
     });
 
-    const handleCreateEmployee = async (e) => {
+    const create = async (e) => {
         e.preventDefault();
-        setFormMessage({ text: "", isError: false });
-
-        if (!email.toLowerCase().endsWith("@example.com")) {
-            setFormMessage({ text: "Employee email must use the @example.com domain.", isError: true });
-            return;
-        }
-
-        const newStaffProfile = {
-            name,
-            email: email.toLowerCase().trim(),
-            password,
-            role: "Employee",
-            leaveQuota: parseInt(quota, 10) || 15
-        };
-
+        const issue = problem(form, true);
+        if (issue) return setMessage({ text: issue, isError: true });
         try {
-            await addNewEmployee(newStaffProfile);
-            setFormMessage({ text: `${name} has been registered successfully.`, isError: false });
-            setName(""); setEmail(""); setPassword(""); setQuota(15);
-            loadRoster();
-        } catch {
-            setFormMessage({ text: "An account with this email already exists.", isError: true });
+            await addNewEmployee({ ...clean(form), role: "Employee" });
+            setMessage({ text: `${form.name.trim()} has been added.`, isError: false });
+            setForm(EMPTY);
+            load();
+        } catch (err) {
+            setMessage({ text: err.message, isError: true });
         }
     };
 
-    const handleSaveEdit = async (updatedEmployee) => {
-        await updateEmployee(updatedEmployee);
-        setEditTarget(null);
-        setFormMessage({ text: `${updatedEmployee.name} has been updated.`, isError: false });
-        loadRoster();
-    };
-
-    const handleConfirmDelete = async () => {
-        if (!deleteTarget) return;
+    const confirmDelete = async () => {
         await deleteEmployee(deleteTarget.id);
+        setMessage({ text: `${deleteTarget.name} has been removed.`, isError: false });
         setDeleteTarget(null);
-        loadRoster();
+        load();
     };
 
     return (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Left: Add employee form */}
-            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm h-fit">
-                <h3 className="text-base font-bold text-slate-800 mb-1">Add Employee</h3>
-                <p className="text-xs text-slate-400 mb-4">Register a new employee account.</p>
-
-                {formMessage.text && (
-                    <div className={`px-3 py-2 text-sm rounded-lg mb-4 border ${
-                        formMessage.isError
-                            ? "bg-red-50 border-red-200 text-red-700"
-                            : "bg-green-50 border-green-200 text-green-700"
-                    }`}>
-                        {formMessage.text}
-                    </div>
-                )}
-
-                <form onSubmit={handleCreateEmployee} className="space-y-3">
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Full Name</label>
-                        <input type="text" required value={name} onChange={e => setName(e.target.value)} placeholder="Enter name"
-                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-300" />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Email</label>
-                        <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="username@example.com"
-                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-300" />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Password</label>
-                        <input type="password" required minLength={6} value={password} onChange={e => setPassword(e.target.value)} placeholder="Min 6 characters"
-                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-300" />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Leave Quota (days)</label>
-                        <input type="number" required min={0} value={quota} onChange={e => setQuota(e.target.value)}
-                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-300" />
-                    </div>
-                    <button type="submit" id="add-employee-btn"
-                        className="w-full bg-slate-800 hover:bg-slate-700 text-white py-2 rounded-lg font-semibold text-sm transition-colors mt-1">
-                        Add Employee
-                    </button>
-                </form>
+        <div className="stack">
+            <div className="page-head">
+                <div><h1>Staff</h1><p className="muted">{filtered.length} of {list.length} shown</p></div>
+                <button className="btn ghost" disabled={!filtered.length} onClick={() => downloadCSV("staff.csv", [["Name", "Email", "Department", "Leave days"], ...filtered.map((s) => [s.name, s.email, s.department || "", s.leaveQuota])])}>Export CSV</button>
             </div>
-
-            {/* Right: Employee table */}
-            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm lg:col-span-2">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                    <div>
-                        <h3 className="text-base font-bold text-slate-800">Employees</h3>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                            {filteredStaff.length} of {staffList.length} shown
-                        </p>
-                    </div>
-                    <div className="flex gap-2">
-                        <input
-                            type="text"
-                            id="employee-search"
-                            placeholder="Search by name or email"
-                            value={searchQuery}
-                            onChange={e => setSearchQuery(e.target.value)}
-                            className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-slate-500 w-48"
-                        />
-                        <select
-                            id="quota-filter"
-                            value={quotaFilter}
-                            onChange={e => setQuotaFilter(e.target.value)}
-                            className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-slate-500 bg-white"
-                        >
+            {message.text && <p className={`note ${message.isError ? "bad" : "success"}`} role="status">{message.text}</p>}
+            <div className="split">
+                <section className="card">
+                    <h2>Add employee</h2>
+                    <form onSubmit={create} noValidate className="stack-sm">
+                        <Fields form={form} setForm={setForm} passwordLabel="Password" />
+                        <button type="submit" id="add-employee-btn" className="btn">Add employee</button>
+                    </form>
+                </section>
+                <section className="card">
+                    <div className="filters">
+                        <input id="employee-search" aria-label="Search staff" placeholder="Search name, email or department" value={search} onChange={(e) => setSearch(e.target.value)} />
+                        <select id="quota-filter" aria-label="Filter by leave quota" value={quotaFilter} onChange={(e) => setQuotaFilter(e.target.value)}>
                             <option value="all">All quotas</option>
                             <option value="high">10+ days</option>
-                            <option value="low">1–9 days</option>
+                            <option value="low">1 to 9 days</option>
                             <option value="zero">0 days</option>
                         </select>
                     </div>
-                </div>
-
-                <div className="border border-slate-200 rounded-lg overflow-hidden">
-                    <table className="w-full text-left border-collapse text-sm">
-                        <thead className="bg-slate-50 border-b border-slate-200">
-                            <tr>
-                                <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Name</th>
-                                <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Email</th>
-                                <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider text-center">Quota</th>
-                                <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider text-center">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                            {filteredStaff.map(emp => (
-                                <tr key={emp.id} className="hover:bg-slate-50 transition-colors">
-                                    <td className="px-4 py-3 font-medium text-slate-800">{emp.name}</td>
-                                    <td className="px-4 py-3 text-slate-500 text-xs">{emp.email}</td>
-                                    <td className="px-4 py-3 text-center text-slate-600 font-medium text-xs">
-                                        {Math.max(0, emp.leaveQuota ?? 0)} days
-                                    </td>
-                                    <td className="px-4 py-3 text-center">
-                                        <div className="flex gap-2 justify-center">
-                                            <button
-                                                onClick={() => setEditTarget(emp)}
-                                                className="px-3 py-1 text-xs font-medium text-slate-600 border border-slate-300 rounded-md hover:bg-slate-100 transition-colors"
-                                            >
-                                                Edit
-                                            </button>
-                                            <button
-                                                onClick={() => setDeleteTarget({ id: emp.id, name: emp.name })}
-                                                className="px-3 py-1 text-xs font-medium text-red-600 border border-red-200 rounded-md hover:bg-red-50 transition-colors"
-                                            >
-                                                Remove
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
+                    {!staff ? <p className="empty">Loading staff</p> : filtered.length === 0 ? (
+                        <p className="empty">{list.length ? "No employees match your search." : "No employees registered yet."}</p>
+                    ) : (
+                        <ul className="rows">
+                            {filtered.map((emp) => (
+                                <li key={emp.id}>
+                                    <div>
+                                        <p><strong>{emp.name}</strong></p>
+                                        <p className="muted">{emp.email}</p>
+                                        <p className="muted">{emp.department || "Unassigned"} · {Math.max(0, emp.leaveQuota ?? 0)} leave days</p>
+                                    </div>
+                                    <div className="actions tight">
+                                        <button className="btn ghost small" onClick={() => setEditTarget(emp)}>Edit</button>
+                                        <button className="btn ghost small danger-text" onClick={() => setDeleteTarget(emp)}>Remove</button>
+                                    </div>
+                                </li>
                             ))}
-                            {filteredStaff.length === 0 && (
-                                <tr>
-                                    <td colSpan={4} className="px-4 py-8 text-center text-slate-400 text-sm">
-                                        {searchQuery || quotaFilter !== "all"
-                                            ? "No employees match your search."
-                                            : "No employees registered yet."}
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
+                        </ul>
+                    )}
+                </section>
             </div>
 
             {deleteTarget && (
-                <ConfirmDeleteModal
-                    employeeName={deleteTarget.name}
-                    onConfirm={handleConfirmDelete}
-                    onCancel={() => setDeleteTarget(null)}
-                />
+                <Modal title="Remove employee?" onClose={() => setDeleteTarget(null)}>
+                    <p className="muted">This permanently deletes <strong>{deleteTarget.name}</strong> with their attendance and leave records.</p>
+                    <div className="actions">
+                        <button className="btn ghost" onClick={() => setDeleteTarget(null)}>Cancel</button>
+                        <button id="confirm-delete-emp-btn" className="btn danger" onClick={confirmDelete}>Remove</button>
+                    </div>
+                </Modal>
             )}
             {editTarget && (
-                <EditEmployeeModal
-                    employee={editTarget}
-                    onSave={handleSaveEdit}
-                    onClose={() => setEditTarget(null)}
-                />
+                <EditEmployeeModal employee={editTarget} onClose={() => setEditTarget(null)}
+                    onSaved={(name) => { setEditTarget(null); setMessage({ text: `${name} has been updated.`, isError: false }); load(); }} />
             )}
         </div>
     );

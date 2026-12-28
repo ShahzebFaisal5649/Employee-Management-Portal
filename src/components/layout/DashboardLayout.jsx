@@ -1,15 +1,17 @@
 import { useState, useEffect } from "react";
-import { useNavigate, Outlet } from "react-router-dom";
+import { useNavigate, useLocation, Outlet, Navigate } from "react-router-dom";
 import useUserContext from "../../hooks/useUserContext";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
 import LogoutModal from "../LogoutModal";
 import NotificationBanner from "../NotificationBanner";
 import { getAllLeaveRequests, getEmployeeLeaves } from "../../services/db";
+import { localISO } from "../../utils/dates";
 
 export default function DashboardLayout() {
     const { currentUser, handleLogout } = useUserContext();
     const navigate = useNavigate();
+    const { pathname } = useLocation();
 
     const [showLogoutModal, setShowLogoutModal] = useState(false);
     const [notifications, setNotifications] = useState([]);
@@ -32,8 +34,9 @@ export default function DashboardLayout() {
                 }
             } else {
                 const myLeaves = await getEmployeeLeaves(currentUser.id);
-                const recentApproved = myLeaves.filter(l => l.status === "Approved").length;
-                const recentRejected = myLeaves.filter(l => l.status === "Rejected").length;
+                const today = localISO();
+                const recentApproved = myLeaves.filter(l => l.status === "Approved" && l.endDate >= today).length;
+                const recentRejected = myLeaves.filter(l => l.status === "Rejected" && l.endDate >= today).length;
                 if (recentApproved > 0) {
                     msgs.push({
                         id: "approved-leaves",
@@ -54,7 +57,7 @@ export default function DashboardLayout() {
         }
 
         loadNotifications();
-    }, [currentUser]);
+    }, [currentUser, pathname]);
 
     const handleDismissNotification = (id) => {
         setNotifications(prev => prev.filter(n => n.id !== id));
@@ -65,28 +68,21 @@ export default function DashboardLayout() {
         navigate("/");
     };
 
+    if (!currentUser) return <Navigate to="/" replace />;
+
     return (
-        <div className="flex h-screen bg-slate-50 overflow-hidden font-sans">
-            <Sidebar
-                currentUser={currentUser}
-                onSignOut={() => setShowLogoutModal(true)}
-            />
-            <div className="flex-1 flex flex-col overflow-y-auto">
-                <Header role={currentUser?.role} />
-                <main className="p-8 max-w-7xl w-full mx-auto">
-                    <NotificationBanner
-                        messages={notifications}
-                        onDismiss={handleDismissNotification}
-                    />
+        <div className="shell">
+            <a href="#content" className="skip">Skip to content</a>
+            <Sidebar currentUser={currentUser} onSignOut={() => setShowLogoutModal(true)} />
+            <div className="shell-main">
+                <Header role={currentUser.role} />
+                <main id="content" className="page">
+                    <NotificationBanner messages={notifications} onDismiss={handleDismissNotification} />
                     <Outlet />
                 </main>
             </div>
-
             {showLogoutModal && (
-                <LogoutModal
-                    onConfirm={handleConfirmLogout}
-                    onCancel={() => setShowLogoutModal(false)}
-                />
+                <LogoutModal onConfirm={handleConfirmLogout} onCancel={() => setShowLogoutModal(false)} />
             )}
         </div>
     );

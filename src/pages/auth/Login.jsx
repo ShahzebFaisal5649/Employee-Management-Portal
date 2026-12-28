@@ -1,82 +1,69 @@
-import {useState} from "react";
-import {loginUser} from "../../services/db";
+import { useState } from "react";
+import { Navigate, useNavigate } from "react-router-dom";
+import { loginUser, resetDemoData, HR_EMAIL, HR_PASSWORD, DEMO_EMPLOYEE_EMAIL, DEMO_EMPLOYEE_PASSWORD } from "../../services/db";
 import useUserContext from "../../hooks/useUserContext";
-import { useNavigate } from "react-router-dom";
+import OfficeFloor from "../../components/OfficeFloor";
 
-export default function Login() 
-{
+// Illustration only: the live floor inside the HR workspace uses real records.
+const PREVIEW = ["in", "in", "break", "in", "leave", "in", "out", "in"].map((status, i) => ({
+    id: i + 1, status, name: `Desk ${i + 1}`, department: "Sample floor", detail: "Sign in as HR to see the team.",
+}));
+
+const home = (user) => (user.role === "HR" ? "/hr/dashboard" : "/employee/dashboard");
+
+export default function Login() {
     const navigate = useNavigate();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [errorMsg, setErrorMsg] = useState("");
-    const {handleLoginSuccess} = useUserContext();
+    const [info, setInfo] = useState("");
+    const [selected, setSelected] = useState(null);
+    const { currentUser, handleLoginSuccess } = useUserContext();
 
-    const handleSubmit = async (e) => {
-    e.preventDefault();
-    setErrorMsg("");
-    try {
-        const result = await loginUser(email, password);
-        if (result.success) {
-            // Save user state globally and in localStorage
+    if (currentUser) return <Navigate to={home(currentUser)} replace />;
+
+    const signIn = async (mail, pass) => {
+        setErrorMsg("");
+        try {
+            const result = await loginUser(mail, pass);
+            if (!result.success) return setErrorMsg(result.message);
             handleLoginSuccess(result.user);
-            // Automatically redirect users to their correct workspace view based on role
-            if (result.user.role === "HR") {
-                navigate("/hr/dashboard");
-            } else {
-                navigate("/employee/dashboard");
-            }
-        } else {
-            setErrorMsg(result.message);
+            navigate(home(result.user));
+        } catch (error) {
+            console.error("Login failed:", error);
+            setErrorMsg("Sign in failed. Please try again.");
         }
-    } catch (error) {
-        console.error("Login failed:", error);
-        setErrorMsg("Login failed. Please try again.");
-    }
-};
+    };
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-slate-100 px-4">
-            <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 border border-slate-200">
-                <h2 className="text-3xl font-extrabold text-center text-slate-800 mb-1">Team Portal</h2>
-                <p className="text-xs text-slate-400 text-center mb-6 uppercase tracking-widest font-semibold">Employee Hub</p>
+        <div className="login">
+            <div className="login-form">
+                <p className="brand">Team Portal</p>
+                <h1>Attendance and leave, in one place.</h1>
+                <p className="muted">Staff clock in and request leave. HR sees who is at their desk and decides requests.</p>
 
-                {errorMsg && (
-                    <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-2.5 rounded-xl mb-4 text-sm font-medium">
-                        {errorMsg}
-                    </div>
-                )}
+                <div className="demo-entry">
+                    <button className="btn" onClick={() => signIn(HR_EMAIL, HR_PASSWORD)}>Open HR demo</button>
+                    <button className="btn ghost" onClick={() => signIn(DEMO_EMPLOYEE_EMAIL, DEMO_EMPLOYEE_PASSWORD)}>Open employee demo</button>
+                </div>
 
-                <form onSubmit={handleSubmit} className="space-y-5">
-                    <div>
-                        <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider">Email Address</label>
-                        <input 
-                            type="email" 
-                            required 
-                            value={email} 
-                            onChange={e => setEmail(e.target.value)}
-                            className="w-full mt-1 p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm"
-                            placeholder="Enter Email"
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider">Password</label>
-                        <input 
-                            type="password" 
-                            required 
-                            value={password} 
-                            onChange={e => setPassword(e.target.value)}
-                            className="w-full mt-1 p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm"
-                            placeholder="••••••••"
-                        />
-                    </div>
-                    <button 
-                        type="submit" 
-                        className="w-full bg-blue-600 text-white p-3 rounded-xl font-bold hover:bg-blue-700 transition active:scale-[0.99] text-sm tracking-wide shadow-lg shadow-blue-100"
-                    >
-                        Sign In
-                    </button>
+                <form onSubmit={(e) => { e.preventDefault(); signIn(email, password); }} className="stack-sm">
+                    <h2>Or sign in</h2>
+                    {errorMsg && <p className="note bad" role="alert">{errorMsg}</p>}
+                    <label>Email address<input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" /></label>
+                    <label>Password<input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+                    <button type="submit" className="btn">Sign in</button>
                 </form>
+
+                <p className="muted fine">
+                    Demo mode: invented sample data, saved only in this browser. This is not a secure production login.{" "}
+                    <button className="link" onClick={() => resetDemoData().then(() => setInfo("Demo data restored."))}>Reset demo data</button>
+                    {info && <span role="status"> {info}</span>}
+                </p>
+            </div>
+            <div className="login-visual">
+                <OfficeFloor people={PREVIEW} selected={selected} onSelect={setSelected} />
             </div>
         </div>
     );
-};
+}

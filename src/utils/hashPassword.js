@@ -1,17 +1,8 @@
-// this function takes a normal password and turns it into a scrambled hash
-// we store the hash in the database instead of the real password
-// so even if someone opens the database, they can't read the actual password
+// Passwords are stored as SHA-256 hashes, never as plain text.
+// Note: this is a browser-only demo. A real product must verify passwords on a server.
 export async function hashPassword(password) {
-    // turn the password text into bytes first
-    const encoder = new TextEncoder();
-    const data = encoder.encode(password);
-
-    // ask the browser to hash those bytes using SHA-256
+    const data = new TextEncoder().encode(`team-portal:${password}`);
     const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-
-    // the hash comes back as raw bytes, so we turn it into a normal text string
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    const hashHex = hashArray.map((byte) => byte.toString(16).padStart(2, "0")).join("");
-
-    return hashHex;
+    const hex = Array.from(new Uint8Array(hashBuffer), (b) => b.toString(16).padStart(2, "0")).join("");
+    return `sha256:${hex}`;
 }

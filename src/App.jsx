@@ -1,7 +1,6 @@
 // src/App.jsx
-import { useEffect, useState } from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
-import { openDB, seedDefaultHR } from "./services/db";
+import useUserContext from "./hooks/useUserContext";
 import NotFound from "./pages/NotFound";
 import Login from "./pages/auth/Login";
 import DashboardLayout from "./components/layout/DashboardLayout";
@@ -19,25 +18,14 @@ import HRManageStaff from "./pages/hr/HRManageStaff";
 import HRAttendanceReports from "./pages/hr/HRAttendanceReports";
 
 function App() {
-  const [dbReady, setDbReady] = useState(false);
+  const { status } = useUserContext();
 
-  useEffect(() => {
-    async function initializeDB() {
-      try {
-        await openDB();
-        await seedDefaultHR();
-        setDbReady(true);
-      } catch (e) {
-        console.error("DB init failed:", e);
-      }
-    }
-    initializeDB();
-  }, []);
-
-  if (!dbReady) {
+  if (status !== "ready") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <p className="text-slate-400 text-sm">Loading...</p>
+      <div className="splash" role="status">
+        {status === "error"
+          ? "This browser blocked local storage, so the portal cannot start. Try a normal (not private) window."
+          : "Preparing the portal"}
       </div>
     );
   }
