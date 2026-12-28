@@ -28,12 +28,12 @@ export async function seedDefaultHR() {
     const getAllRequest = store.getAll();
     getAllRequest.onsuccess = () => {
         const users = getAllRequest.result;
-        const hrExists = users.some((user) => user.email === "HR@rtc.com");
+        const hrExists = users.some((user) => user.email === "HR@example.com");
         if (!hrExists) {
             store.add({
                 name: "HR",
-                email: "HR@rtc.com",
-                password: "hrrtc123",
+                email: "HR@example.com",
+                password: "hrdemo123",
                 role: "HR",
                 leaveQuota: null,
             });

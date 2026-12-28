@@ -37,7 +37,7 @@ export default function Login()
     return (
         <div className="min-h-screen flex items-center justify-center bg-slate-100 px-4">
             <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 border border-slate-200">
-                <h2 className="text-3xl font-extrabold text-center text-slate-800 mb-1">RTC Portal</h2>
+                <h2 className="text-3xl font-extrabold text-center text-slate-800 mb-1">Team Portal</h2>
                 <p className="text-xs text-slate-400 text-center mb-6 uppercase tracking-widest font-semibold">Employee Hub</p>
 
                 {errorMsg && (

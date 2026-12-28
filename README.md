@@ -123,7 +123,7 @@ On first run, the app auto-seeds a default HR account into IndexedDB:
 
 | Role | Email | Password |
 |---|---|---|
-| **HR Manager** | `HR@rtc.com` | `hrrtc123` |
+| **HR Manager** | `HR@example.com` | `hrdemo123` |
 | **Employee** | *(Created by HR)* | *(Set by HR)* |
 
 > **To create an Employee account**, log in as HR → go to **Manage Staff** → click **Add Employee**.

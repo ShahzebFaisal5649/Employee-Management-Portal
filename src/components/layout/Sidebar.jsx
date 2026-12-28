@@ -25,7 +25,7 @@ export default function Sidebar({ currentUser, onSignOut }) {
         <div className="w-60 bg-slate-900 text-slate-200 flex flex-col justify-between h-full shrink-0">
             <div className="p-5">
                 <div className="mb-7 pb-5 border-b border-slate-800">
-                    <p className="text-white font-bold text-sm">RTC Employee Portal</p>
+                    <p className="text-white font-bold text-sm">Team Portal</p>
                 </div>
 
                 <nav className="space-y-1">

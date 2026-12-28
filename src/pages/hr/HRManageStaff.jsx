@@ -43,8 +43,8 @@ function EditEmployeeModal({ employee, onSave, onClose }) {
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError("");
-        if (!email.toLowerCase().endsWith("@rtc.com")) {
-            setError("Email must use the @rtc.com domain.");
+        if (!email.toLowerCase().endsWith("@example.com")) {
+            setError("Email must use the @example.com domain.");
             return;
         }
         const updated = {
@@ -142,8 +142,8 @@ export default function HRManageStaff() {
         e.preventDefault();
         setFormMessage({ text: "", isError: false });
 
-        if (!email.toLowerCase().endsWith("@rtc.com")) {
-            setFormMessage({ text: "Employee email must use the @rtc.com domain.", isError: true });
+        if (!email.toLowerCase().endsWith("@example.com")) {
+            setFormMessage({ text: "Employee email must use the @example.com domain.", isError: true });
             return;
         }
 
@@ -204,7 +204,7 @@ export default function HRManageStaff() {
                     </div>
                     <div>
                         <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Email</label>
-                        <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="username@rtc.com"
+                        <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="username@example.com"
                             className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-300" />
                     </div>
                     <div>
