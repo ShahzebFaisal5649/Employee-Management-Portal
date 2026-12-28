@@ -27,3 +27,4 @@ dist-ssr
 *.rar
 .vercel
 .env*
+.env*.local
