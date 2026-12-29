@@ -25,13 +25,19 @@ async function calculate(q, org, runRow) {
   // Keep hand-entered adjustments when a draft is recalculated.
   const old = await q("select user_id, adjustments from payslips where run_id=$1", [runRow.id]);
   await q("delete from payslips where run_id=$1", [runRow.id]);
+  await q("update expenses set run_id=null where run_id=$1 and status='approved'", [runRow.id]);
   for (const p of people) {
     const s = computePayslip({
       salary: Number(p.salary), startDate: p.start_date, period: runRow.period, workDays: org.work_days, holidays,
       unpaidLeave: leave.filter((l) => l.user_id === p.id), attendance: attendance.filter((a) => a.user_id === p.id),
       standardMinutes: org.standard_minutes, multiplier: Number(org.overtime_multiplier),
     });
-    const adjustments = old.find((o) => o.user_id === p.id)?.adjustments || [];
+    const adjustments = (old.find((o) => o.user_id === p.id)?.adjustments || []).filter((a) => !a.auto);
+    const claims = await q("update expenses set run_id=$1 where org_id=$2 and user_id=$3 and status='approved' and run_id is null and spent_on <= $4 returning amount", [runRow.id, org.id, p.id, to]);
+    if (claims.length) {
+      const amount = Math.round(claims.reduce((t, c) => t + Number(c.amount), 0) * 100) / 100;
+      adjustments.push({ label: `Expense claims (${claims.length})`, amount, auto: true });
+    }
     const net = netPay({ base: s.base, unpaid_deduction: s.unpaidDeduction, overtime_pay: s.overtimePay, adjustments });
     await q(`insert into payslips (run_id, org_id, user_id, base, working_days, unpaid_days, unpaid_deduction, overtime_minutes, overtime_pay, adjustments, net)
              values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
@@ -78,7 +84,9 @@ export default [
       const [slip] = await q(`${SLIP} where p.id=$1 and p.org_id=$2`, [v.id(params.id, "Payslip"), me.org_id]);
       if (!slip) fail(404, "Payslip was not found.");
       if (slip.status === "final") fail(409, "A finalised payslip cannot be changed.");
-      await q("update payslips set adjustments=$1, net=$2 where id=$3", [JSON.stringify(adjustments), netPay({ ...slip, adjustments }), slip.id]);
+      // Lines the payroll run added itself (expense claims) cannot be edited away here.
+      const all = [...adjustments, ...slip.adjustments.filter((a) => a.auto)];
+      await q("update payslips set adjustments=$1, net=$2 where id=$3", [JSON.stringify(all), netPay({ ...slip, adjustments: all }), slip.id]);
       return { ok: true };
     });
   }],
@@ -88,6 +96,7 @@ export default [
     const row = await run(db.query, me, params.id);
     const done = await db.query("update payroll_runs set status='final', finalised_at=now() where id=$1 and status='draft' returning id", [row.id]);
     if (!done.length) fail(409, "That month is already finalised.");
+    await db.query("update expenses set status='paid' where run_id=$1 and status='approved'", [row.id]);
     const slips = await db.query("select user_id from payslips where run_id=$1", [row.id]);
     await notify(db.query, me.org_id, slips.map((s) => s.user_id).filter((id) => id !== me.id), "Your payslip is ready", niceMonth(row.period), "/app/payroll");
     await audit(db.query, me, `${me.name} finalised payroll for ${row.period}`);

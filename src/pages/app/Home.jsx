@@ -38,6 +38,23 @@ function Setup({ setup }) {
   );
 }
 
+function Attention({ attention }) {
+  const items = [
+    ["expenses", "Expense claims to review", "/app/expenses?tab=team"],
+    ["corrections", "Time corrections to review", "/app/time"],
+    ["cover", "Shift swaps to sign off", "/app/schedule"],
+    ["offers", "Shifts needing cover", "/app/schedule"],
+    ["tasks", "Checklist tasks for you", "/app/checklists"],
+    ["equipment", "Equipment to confirm", "/app/equipment"],
+  ].filter(([k]) => attention[k] > 0);
+  if (!items.length) return null;
+  return (
+    <Card className="span-2" title="Needs you">
+      <div className="attention">{items.map(([k, label, to]) => <Link key={k} to={to}><b><CountUp value={attention[k]} /></b>{label}</Link>)}</div>
+    </Card>
+  );
+}
+
 function Approvals({ pending }) {
   const act = useAct();
   return (
@@ -58,7 +75,7 @@ function Approvals({ pending }) {
 }
 
 export default function Home() {
-  const { user, org, theme } = useSession();
+  const { user, org } = useSession();
   const navigate = useNavigate();
   const dash = useApi("/dashboard", { poll: 60000 });
   const planner = isPlanner(user);
@@ -77,9 +94,10 @@ export default function Home() {
           return (
             <div className="grid-dash">
               {isAdmin(user) && <Setup setup={d.setup} />}
+              <Attention attention={d.attention} />
               <ClockCard />
               <Card className="floor-mini" title="The floor right now" action={<Link to="/app/office">Open</Link>}>
-                {floor.data && <OfficeView people={floor.data.people.slice(0, 24)} night={theme === "dark"} companyName={org.name} onSelect={(id) => navigate(id ? `/app/office?person=${id}` : "/app/office")} />}
+                {floor.data && <OfficeView people={floor.data.people.slice(0, 24)} night={false} companyName={org.name} onSelect={(id) => navigate(id ? `/app/office?person=${id}` : "/app/office")} />}
               </Card>
 
               {planner && (

@@ -11,7 +11,13 @@ const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 
 createServer(async (req, res) => {
   if (req.url.startsWith("/api/")) return nodeHandler(req, res);
-  const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^([/\\]|\.\.)+/, "");
+  let path;
+  try {
+    path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^([/\\]|\.\.)+/, "");
+  } catch {
+    res.statusCode = 400;
+    return res.end("Bad request");
+  }
   let file = join(root, path);
   if (!extname(file)) file = join(root, "index.html");
   try {

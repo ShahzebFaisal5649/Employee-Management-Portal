@@ -7,6 +7,7 @@ import { workedMinutes, breakTotal } from "../../../shared/rules.js";
 import { Avatar, Button, Card, ConfirmButton, Empty, Field, Form, Load, Modal, PageHead, useAct } from "../../ui/kit.jsx";
 import Icon from "../../ui/Icon.jsx";
 import ClockCard from "./ClockCard.jsx";
+import Corrections from "./Corrections.jsx";
 
 export function WeekNav({ week, setWeek, today }) {
   return (
@@ -78,7 +79,7 @@ export default function Time() {
 
   return (
     <>
-      <PageHead title="Timesheets" sub={planner ? "Hours for your team. Select any cell to see or correct the entries." : "Your recorded hours. Ask your manager to correct a mistake."}>
+      <PageHead title="Timesheets" sub={planner ? "Hours for your team. Select any cell to see or correct the entries." : "Your recorded hours. Request a correction below if something is wrong."}>
         {state.data && <Button icon="download" onClick={() => exportCSV(state.data)}>Export CSV</Button>}
       </PageHead>
       {!planner && <div className="grid-two"><ClockCard /></div>}
@@ -117,6 +118,7 @@ export default function Time() {
           );
         }}
       </Load>
+      <Corrections />
     </>
   );
 }

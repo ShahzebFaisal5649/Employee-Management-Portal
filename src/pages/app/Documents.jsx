@@ -1,19 +1,12 @@
 import { useState } from "react";
 import { api, useApi } from "../../lib/api.js";
 import { useSession } from "../../lib/session.jsx";
-import { ago, downloadBlob, isAdmin } from "../../lib/format.js";
+import { ago, downloadBlob, isAdmin, toBase64 } from "../../lib/format.js";
 import { Badge, Button, Card, ConfirmButton, Empty, Field, Form, Load, Modal, PageHead, useAct } from "../../ui/kit.jsx";
 import Icon from "../../ui/Icon.jsx";
 
 const CATEGORIES = ["Policy", "Contract", "Certificate", "Form", "Other"];
 const size = (n) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
-
-const toBase64 = (file) => new Promise((resolve, reject) => {
-  const reader = new FileReader();
-  reader.onload = () => resolve(String(reader.result).split(",")[1]);
-  reader.onerror = () => reject(new Error("Could not read that file."));
-  reader.readAsDataURL(file);
-});
 
 async function download(doc) {
   const res = await fetch(`/api/documents/${doc.id}/file`);
@@ -73,7 +66,7 @@ export function DocumentList({ ownerId, category = "" }) {
                   </div>
                   {d.needs_ack && (d.acked_at ? <Badge tone="good">Acknowledged</Badge> : <Button icon="check" onClick={() => act(() => api("POST", `/documents/${d.id}/ack`), "Acknowledged")}>Acknowledge</Button>)}
                   <button type="button" className="icon-btn" aria-label={`Download ${d.title}`} onClick={() => act(() => download(d))}><Icon name="download" /></button>
-                  {(isAdmin(user) || d.owner_id === user.id) && <ConfirmButton icon="trash" confirm="Delete" aria-label={`Delete ${d.title}`} onConfirm={() => act(() => api("DELETE", `/documents/${d.id}`), "Document deleted")} />}
+                  {(isAdmin(user) || (d.owner_id === user.id && d.uploaded_by === user.id)) && <ConfirmButton icon="trash" confirm="Delete" aria-label={`Delete ${d.title}`} onConfirm={() => act(() => api("DELETE", `/documents/${d.id}`), "Document deleted")} />}
                 </li>
               ))}
             </ul>

@@ -9,8 +9,13 @@ import schedule from "./routes/schedule.js";
 import payroll from "./routes/payroll.js";
 import content from "./routes/content.js";
 import workspace from "./routes/workspace.js";
+import expenses from "./routes/expenses.js";
+import corrections from "./routes/corrections.js";
+import swaps from "./routes/swaps.js";
+import tasks from "./routes/tasks.js";
+import assets from "./routes/assets.js";
 
-const routes = [auth, people, attendance, leave, schedule, payroll, content, workspace].flat().map(([method, path, handler, opts = {}]) => ({
+const routes = [auth, people, attendance, leave, schedule, payroll, content, workspace, expenses, corrections, swaps, tasks, assets].flat().map(([method, path, handler, opts = {}]) => ({
   method, handler, public: !!opts.public,
   keys: [...path.matchAll(/:(\w+)/g)].map((m) => m[1]),
   regex: new RegExp(`^${path.replace(/:\w+/g, "([^/]+)")}$`),

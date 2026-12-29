@@ -23,7 +23,7 @@ export function createStage(host, { fov = 30, onFrame }) {
   const camera = new THREE.PerspectiveCamera(fov, 1, 0.5, 400);
   const still = reducedMotion();
 
-  let frame = 0, visible = true, last = 0, live = false, disposed = false;
+  let frame = 0, visible = true, last = 0, live = false, disposed = false, compiling = null;
   const render = (t = performance.now()) => {
     const dt = Math.min(0.05, (t - last) / 1000 || 0.016);
     last = t;
@@ -57,7 +57,8 @@ export function createStage(host, { fov = 30, onFrame }) {
     async start() {
       camera.aspect = (host.clientWidth || 1) / (host.clientHeight || 1);
       camera.updateProjectionMatrix();
-      await renderer.compileAsync(scene, camera).catch(() => {});
+      compiling = renderer.compileAsync(scene, camera).catch(() => {});
+      await compiling;
       if (disposed) return;
       live = true;
       resize();
@@ -66,21 +67,27 @@ export function createStage(host, { fov = 30, onFrame }) {
     // With reduced motion there is no loop, so changes ask for a single frame.
     invalidate() { if (still && live) render(); },
     shadows() { renderer.shadowMap.needsUpdate = true; },
-    dispose() {
+    // Freeing materials while shaders are still compiling makes three.js throw, so the GPU
+    // resources wait for that to finish. The canvas leaves the page at once.
+    dispose(extra) {
       disposed = true;
+      live = false;
       cancelAnimationFrame(frame);
       io.disconnect();
       ro.disconnect();
       document.removeEventListener("visibilitychange", run);
-      scene.traverse((o) => {
-        o.geometry?.dispose();
-        for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); }
-      });
-      env.dispose();
-      pmrem.dispose();
-      renderer.dispose();
-      renderer.forceContextLoss();
       renderer.domElement.remove();
+      Promise.resolve(compiling).then(() => {
+        extra?.();
+        scene.traverse((o) => {
+          o.geometry?.dispose();
+          for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); }
+        });
+        env.dispose();
+        pmrem.dispose();
+        renderer.dispose();
+        renderer.forceContextLoss();
+      });
     },
   };
 }

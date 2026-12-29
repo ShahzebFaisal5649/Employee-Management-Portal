@@ -34,6 +34,11 @@ const PATHS = {
   cube: "M12 3 4 7v10l8 4 8-4V7zM4 7l8 4 8-4M12 11v10",
   list: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
   grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
+  swap: "M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4",
+  tasks: "M9 6h12M9 12h12M9 18h12M3 6l1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2",
+  locker: "M5 3h14v18H5zM12 3v18M8 7h1M15 7h1M8 10h1M15 10h1",
+  wrench: "M14 6a4 4 0 0 0 5 5l-9 9a2 2 0 0 1-3-3l9-9a4 4 0 0 0-2-2z",
   shield: "M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z",
 };
 
@@ -47,7 +52,7 @@ export default function Icon({ name, size = 18, ...rest }) {
 
 export const Logo = ({ size = 26 }) => (
   <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-    <rect width="32" height="32" rx="8" fill="var(--accent)" />
-    <path d="M9 24V8h15v4H13.5v3.5H22v4h-8.5V24z" fill="var(--on-accent)" />
+    <rect width="32" height="32" rx="4" fill="var(--accent)" />
+    <path d="M8 25V7h17v5H14v3h9v4h-9v6z" fill="var(--on-accent)" />
   </svg>
 );

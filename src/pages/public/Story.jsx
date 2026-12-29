@@ -62,7 +62,7 @@ export default function Story() {
       { target: [left + deskW / 2, 0.4, -0.5], az: 0.5 - t * 0.25, el: 0.78, dist: span * 1.18 },
       { target: [0, 0, 0.5], az: 0.25 - t * 0.25, el: 0.9 + t * 0.55, dist: span * 1.5 },
     ];
-    office.goto({ ...shots[pos.chapter], shift: narrow ? [0, pos.chapter === 0 ? 0.2 : -0.12] : [pos.chapter === 0 ? 0.31 : 0.14, 0] });
+    office.goto({ ...shots[pos.chapter], shift: narrow ? [0, pos.chapter === 0 ? 0.2 : -0.12] : [pos.chapter === 0 ? 0.37 : 0.14, 0] });
   }, [pos, ready]);
 
   const count = (s) => people.filter((p) => p.state === s).length;
@@ -70,11 +70,11 @@ export default function Story() {
   return (
     <div className="story" ref={track}>
       <div className="story-stage">
-        <OfficeView ref={view} className="story-view" people={people} night companyName="Floorline" interactive={false} story onReady={() => setReady((n) => n + 1)} />
+        <OfficeView ref={view} className="story-view" people={people} night={false} companyName="Floorline" interactive={false} story onReady={() => setReady((n) => n + 1)} />
 
         <div className={`story-hero ${pos.chapter === 0 ? "on" : ""}`} inert={pos.chapter !== 0}>
           <h1>See your whole team <em>at a glance.</em></h1>
-          <p>Attendance, leave, shifts and payroll in one workspace, drawn on a living floor plan of your office.</p>
+          <p>Attendance, leave, shifts, expenses, equipment and payroll in one workspace, drawn on a living floor plan of your office.</p>
           <div className="hero-actions">
             <Link className="btn primary lg" to="/signup">Create your workspace <Icon name="arrow" size={16} /></Link>
             <Link className="btn ghost lg" to="/signin">Sign in</Link>

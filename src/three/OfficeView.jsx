@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import Icon from "../ui/Icon.jsx";
+import { useSession } from "../lib/session.jsx";
 import { webglAvailable } from "./support.js";
 
 // Loads three.js only when an office is on screen.
@@ -8,6 +9,7 @@ const OfficeView = forwardRef(function OfficeView({ people, night, companyName, 
   const office = useRef(null);
   const latest = useRef({});
   const [status, setStatus] = useState("loading");
+  const { theme } = useSession();
   const signature = people.map((p) => `${p.id}:${p.name}:${p.department}`).join("|");
 
   useEffect(() => { latest.current = { people, night, onSelect, selected, onReady }; });
@@ -36,7 +38,11 @@ const OfficeView = forwardRef(function OfficeView({ people, night, companyName, 
   }, [signature, companyName]);
 
   useEffect(() => { office.current?.setPeople(people); }, [people]);
-  useEffect(() => { office.current?.setNight(night); }, [night]);
+  useEffect(() => {
+    // After the page has switched its colours, so the backdrop can match them.
+    const id = requestAnimationFrame(() => office.current?.setNight(night));
+    return () => cancelAnimationFrame(id);
+  }, [night, theme]);
   useEffect(() => { if (selected !== undefined) office.current?.select(selected); }, [selected]);
 
   return (

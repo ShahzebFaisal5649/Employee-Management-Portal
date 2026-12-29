@@ -21,12 +21,16 @@ const Reports = lazy(() => import("./Reports.jsx"));
 const Notifications = lazy(() => import("./Notifications.jsx"));
 const Settings = lazy(() => import("./Settings.jsx"));
 const Account = lazy(() => import("./Account.jsx"));
+const Expenses = lazy(() => import("./Expenses.jsx"));
+const Checklists = lazy(() => import("./Checklists.jsx"));
+const Equipment = lazy(() => import("./Equipment.jsx"));
 
 export const navItems = (user) => [
   ["Workspace", [
     ["/app", "Home", "home"],
     ["/app/office", "Office floor", "office"],
     ["/app/people", "People", "people"],
+    ["/app/checklists", "Checklists", "tasks"],
     ["/app/announcements", "Announcements", "megaphone"],
   ]],
   ["Time", [
@@ -36,6 +40,8 @@ export const navItems = (user) => [
   ]],
   ["Records", [
     ["/app/payroll", isAdmin(user) ? "Payroll" : "Payslips", "pay"],
+    ["/app/expenses", "Expenses", "receipt"],
+    ["/app/equipment", "Equipment", "locker"],
     ["/app/documents", "Documents", "doc"],
     ...(isPlanner(user) ? [["/app/reports", "Reports", "chart"]] : []),
     ["/app/settings", "Settings", "settings"],
@@ -155,6 +161,9 @@ export default function Shell() {
               <Route path="notifications" element={<Notifications />} />
               <Route path="settings/:tab?" element={<Settings />} />
               <Route path="account" element={<Account />} />
+              <Route path="expenses" element={<Expenses />} />
+              <Route path="checklists" element={<Checklists />} />
+              <Route path="equipment" element={<Equipment />} />
               <Route path="*" element={<Empty icon="search" title="Page not found"><Link to="/app">Go to Home</Link></Empty>} />
             </Routes>
           </Suspense>

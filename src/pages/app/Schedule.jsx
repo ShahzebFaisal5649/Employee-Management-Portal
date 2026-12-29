@@ -6,6 +6,7 @@ import { addDays, dayInZone, daysBetween, weekday, weekStart } from "../../../sh
 import { Avatar, Button, Card, Empty, Field, Form, Load, Modal, PageHead, useAct } from "../../ui/kit.jsx";
 import Icon from "../../ui/Icon.jsx";
 import { WeekNav } from "./Time.jsx";
+import Cover, { AskCover } from "./Cover.jsx";
 
 export default function Schedule() {
   const { user, org } = useSession();
@@ -14,6 +15,9 @@ export default function Schedule() {
   const state = useApi(`/shifts?week=${week}`);
   const act = useAct();
   const [adding, setAdding] = useState(null);
+  const [cover, setCover] = useState(null);
+  const swaps = useApi("/swaps");
+  const asked = new Set(swaps.data?.swaps.filter((s) => ["open", "accepted"].includes(s.status)).map((s) => s.shift_id));
   const planner = isPlanner(user);
   const days = daysBetween(week, addDays(week, 6));
   const drafts = state.data?.shifts.filter((s) => !s.published).length || 0;
@@ -42,9 +46,10 @@ export default function Schedule() {
                         <td key={d} className={`${d === today ? "today" : ""} ${org.work_days.includes(weekday(d)) ? "" : "off"}`}>
                           {away && <span className="shift away">On leave</span>}
                           {mine.map((s) => (
-                            <span key={s.id} className={`shift ${s.published ? "" : "draft"}`}>
+                            <span key={s.id} className={`shift ${s.published ? "" : "draft"} ${asked.has(s.id) ? "asking" : ""}`}>
                               <b className="num">{s.start_time}-{s.end_time}</b>
                               {s.label && <small>{s.label}</small>}
+                              {p.id === user.id && s.published && s.day >= today && !asked.has(s.id) && <button type="button" className="cover" onClick={() => setCover(s)}>Cover</button>}
                               {p.editable && <button type="button" aria-label={`Remove shift for ${p.name} on ${fmtDay(d)}`} onClick={() => act(() => api("DELETE", `/shifts/${s.id}`), "Shift removed")}><Icon name="x" size={12} /></button>}
                             </span>
                           ))}
@@ -59,6 +64,8 @@ export default function Schedule() {
           </Card>
         )}
       </Load>
+      <Cover />
+      {cover && <AskCover shift={cover} people={state.data?.people || []} onClose={() => setCover(null)} />}
       {adding && (
         <Modal title={`Shift for ${adding.person.name}`} onClose={() => setAdding(null)}>
           <p className="muted">{fmtDay(adding.day, { weekday: "long", day: "numeric", month: "long" })}</p>

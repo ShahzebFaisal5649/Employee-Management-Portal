@@ -94,6 +94,15 @@ export const audit = (q, me, action) => q("insert into audit (org_id, actor_id, 
 export const adminIds = async (q, org) =>
   (await q("select id from users where org_id=$1 and role in ('owner','admin') and status='active'", [org])).map((r) => r.id);
 
+// Who should hear about a request: the person's manager while they can still act, otherwise the admins.
+export async function approverIds(q, person) {
+  if (person.manager_id) {
+    const [m] = await q("select id from users where id=$1 and status='active' and role <> 'employee'", [person.manager_id]);
+    if (m && m.id !== person.id) return [m.id];
+  }
+  return (await adminIds(q, person.org_id)).filter((id) => id !== person.id);
+}
+
 // A person in the caller's workspace, or 404. Never leaks other workspaces.
 export async function member(q, me, id) {
   const [row] = await q("select * from users where id=$1 and org_id=$2", [v.id(id, "Person"), me.org_id]);

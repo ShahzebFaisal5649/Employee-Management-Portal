@@ -119,6 +119,39 @@ export default [
   }],
 ];
 
+// Checks a proposed entry against the rules and returns the instants it covers.
+export async function checkEntry(q, org, userId, day, body, ignoreId = 0) {
+  const start = zonedToUtc(day, v.time(body.start, "Start time"), org.timezone);
+  let end = zonedToUtc(day, v.time(body.end, "End time"), org.timezone);
+  if (end <= start) end = zonedToUtc(addDays(day, 1), body.end, org.timezone);
+  if (end > new Date()) fail(400, "Time entries cannot end in the future.");
+  const breakMin = Math.round(v.num(body.break_minutes || 0, "Break minutes", 0, 600));
+  if (breakMin * 60000 >= end - start) fail(400, "The break is longer than the shift.");
+  const clash = await q(
+    `select 1 from attendance where user_id=$1 and id<>$2 and clock_in < $3 and coalesce(clock_out, now()) > $4`,
+    [userId, ignoreId, end.toISOString(), start.toISOString()]);
+  if (clash.length) fail(409, "This overlaps another time entry for the same person.");
+  return { start, end, breakMin };
+}
+
+export async function writeEntry(q, org, me, { rowId, userId, day, body, note }) {
+  const { start, end, breakMin } = await checkEntry(q, org, userId, day, body, rowId || 0);
+  const values = [day, start.toISOString(), end.toISOString(), note, me.id];
+  let entryId = rowId;
+  if (rowId) {
+    await q("update attendance set work_date=$1, clock_in=$2, clock_out=$3, note=$4, edited_by=$5 where id=$6", [...values, rowId]);
+    await q("delete from breaks where attendance_id=$1", [rowId]);
+  } else {
+    [{ id: entryId }] = await q(
+      "insert into attendance (work_date, clock_in, clock_out, note, edited_by, org_id, user_id) values ($1,$2,$3,$4,$5,$6,$7) returning id",
+      [...values, me.org_id, userId]);
+  }
+  if (breakMin) {
+    const mid = new Date((start.getTime() + end.getTime()) / 2 - breakMin * 30000);
+    await q("insert into breaks (attendance_id, start_at, end_at) values ($1,$2,$3)", [entryId, mid.toISOString(), new Date(mid.getTime() + breakMin * 60000).toISOString()]);
+  }
+}
+
 // Manual entry or correction by an admin, or by a manager for their own reports.
 async function save({ db, org, me, body }, id) {
   return db.tx(async (q) => {
@@ -130,30 +163,7 @@ async function save({ db, org, me, body }, id) {
     const target = await member(q, me, row ? row.user_id : body.user_id);
     if (!canManage(me, target) || (target.id === me.id && !isAdmin(me))) fail(403, "Ask your manager to correct your own time.");
     const day = v.day(body.work_date || row?.work_date, "Date");
-    const start = zonedToUtc(day, v.time(body.start, "Start time"), org.timezone);
-    let end = zonedToUtc(day, v.time(body.end, "End time"), org.timezone);
-    if (end <= start) end = zonedToUtc(addDays(day, 1), body.end, org.timezone);
-    if (end > new Date()) fail(400, "Time entries cannot end in the future.");
-    const breakMin = v.num(body.break_minutes || 0, "Break minutes", 0, 600);
-    if (breakMin * 60000 >= end - start) fail(400, "The break is longer than the shift.");
-    const clash = await q(
-      `select 1 from attendance where user_id=$1 and id<>$2 and clock_in < $3 and coalesce(clock_out, now()) > $4`,
-      [target.id, row?.id || 0, end.toISOString(), start.toISOString()]);
-    if (clash.length) fail(409, "This overlaps another time entry for the same person.");
-    const values = [day, start.toISOString(), end.toISOString(), v.opt(body.note, "Note", 200), me.id];
-    let entryId = row?.id;
-    if (row) {
-      await q("update attendance set work_date=$1, clock_in=$2, clock_out=$3, note=$4, edited_by=$5 where id=$6", [...values, row.id]);
-      await q("delete from breaks where attendance_id=$1", [row.id]);
-    } else {
-      [{ id: entryId }] = await q(
-        "insert into attendance (work_date, clock_in, clock_out, note, edited_by, org_id, user_id) values ($1,$2,$3,$4,$5,$6,$7) returning id",
-        [...values, me.org_id, target.id]);
-    }
-    if (breakMin) {
-      const mid = new Date((start.getTime() + end.getTime()) / 2 - breakMin * 30000);
-      await q("insert into breaks (attendance_id, start_at, end_at) values ($1,$2,$3)", [entryId, mid.toISOString(), new Date(mid.getTime() + breakMin * 60000).toISOString()]);
-    }
+    await writeEntry(q, org, me, { rowId: row?.id, userId: target.id, day, body, note: v.opt(body.note, "Note", 200) });
     if (target.id !== me.id) await notify(q, me.org_id, [target.id], "Your timesheet was updated", `${me.name} ${row ? "corrected" : "added"} your entry for ${niceDay(day)}.`, "/app/time");
     await audit(q, me, `${me.name} ${row ? "edited" : "added"} a time entry for ${target.name} on ${day}`);
     return { ok: true };

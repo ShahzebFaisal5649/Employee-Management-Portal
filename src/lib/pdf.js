@@ -34,7 +34,7 @@ export function payslipPdf(slip, org) {
   const money = (n) => fmtMoney(n, org.currency);
   const row = (y, label, value, bold) => { text(50, y, label, 10, bold); text(430, y, value, 10, bold); };
 
-  ops.push("0.78 0.26 0.11 rg 50 790 495 6 re f");
+  ops.push("0.949 0.761 0 rg 50 790 495 8 re f");
   text(50, 758, org.name, 18, true);
   text(50, 740, `Payslip for ${fmtMonth(slip.period)}`, 11, false, 0.4);
   text(430, 758, slip.status === "final" ? "Final" : "Draft", 11, true);

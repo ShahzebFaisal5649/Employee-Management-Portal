@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { useApi } from "../../lib/api.js";
 import { useSession } from "../../lib/session.jsx";
-import { downloadCSV, fmtDay, fmtMinutes } from "../../lib/format.js";
+import { downloadCSV, fmtDay, fmtMinutes, isPlanner } from "../../lib/format.js";
 import { addDays, dayInZone, daysBetween, weekday } from "../../../shared/time.js";
 import { workedMinutes } from "../../../shared/rules.js";
 import { Button, Card, CountUp, Empty, Load, PageHead } from "../../ui/kit.jsx";
@@ -31,7 +32,7 @@ function Skyline({ rows, days, standard }) {
   );
 }
 
-export default function Reports() {
+function ReportsFor() {
   const { org } = useSession();
   const today = dayInZone(new Date(), org.timezone);
   const [range, setRange] = useState(14);
@@ -103,4 +104,10 @@ export default function Reports() {
       </Load>
     </>
   );
+}
+
+export default function Reports() {
+  const { user } = useSession();
+  if (isPlanner(user)) return <ReportsFor />;
+  return <Card><Empty icon="chart" title="Reports are for managers and admins"><Link to="/app/time">See your own hours</Link></Empty></Card>;
 }

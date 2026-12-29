@@ -26,6 +26,8 @@ export default function Palette({ onClose }) {
     const actions = [
       ["Clock in or out", "clock", go("/app")],
       ["Request leave", "leave", go("/app/leave?new=1")],
+      ["New expense claim", "receipt", go("/app/expenses?new=1&tab=mine")],
+      ["Request a time correction", "edit", go("/app/time")],
       ...(isAdmin(user) ? [["Add a person", "plus", go("/app/people?new=1")], ["Run payroll", "pay", go("/app/payroll")]] : []),
       ...(isPlanner(user) ? [["Review leave requests", "check", go("/app/leave/approvals")]] : []),
       ["Change theme", "moon", toggleTheme],

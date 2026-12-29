@@ -28,11 +28,12 @@ function MySlips({ slips }) {
 }
 
 function Adjust({ slip, onClose }) {
-  const [rows, setRows] = useState(slip.adjustments.length ? slip.adjustments : [{ label: "", amount: "" }]);
+  const manual = slip.adjustments.filter((a) => !a.auto);
+  const [rows, setRows] = useState(manual.length ? manual : [{ label: "", amount: "" }]);
   const set = (i, k, v) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   return (
     <Modal title={`Adjustments for ${slip.name}`} onClose={onClose}>
-      <p className="muted">Bonuses are positive amounts, deductions such as tax are negative.</p>
+      <p className="muted">Bonuses are positive amounts, deductions such as tax are negative. Approved expense claims are added by the run itself.</p>
       <Form submit="Save" onSubmit={async () => { await api("PATCH", `/payslips/${slip.id}`, { adjustments: rows.filter((r) => r.label || r.amount) }); onClose(); }}>
         {rows.map((r, i) => (
           <div className="adjust-row" key={i}>

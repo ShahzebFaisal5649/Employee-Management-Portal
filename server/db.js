@@ -3,7 +3,7 @@ import { SCHEMA, SCHEMA_VERSION } from "./schema.js";
 
 // The database is shared with other apps, so every table lives in the "hr" schema. Table names are
 // qualified here because a pooled connection cannot rely on a session search_path.
-const TABLES = "orgs|departments|users|sessions|invites|rate_limits|attendance|breaks|leave_types|leave_requests|holidays|shifts|payroll_runs|payslips|documents|document_acks|announcements|notifications|audit|meta";
+const TABLES = "orgs|departments|users|sessions|invites|rate_limits|attendance|breaks|leave_types|leave_requests|holidays|shifts|payroll_runs|payslips|documents|document_acks|announcements|notifications|audit|meta|expenses|time_requests|shift_swaps|tasks|assets|asset_events";
 const TABLE_REF = new RegExp(`\\b(from|join|into|update|references|on|table if not exists)\\s+(${TABLES})\\b`, "gi");
 export const qualify = (sql) => sql.replace(TABLE_REF, "$1 hr.$2");
 

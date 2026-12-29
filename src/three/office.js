@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { createStage } from "./stage.js";
 import { box, cyl, canvasTexture, makeBatch, makeMaterials, plant, chairGeometry, deskUnit } from "./parts.js";
 
-export const STATE_HEX = { in: "#2f9e6e", break: "#e0991f", done: "#5f7f9f", leave: "#3b82d6", out: "#8b9095" };
+export const STATE_HEX = { in: "#2fae74", break: "#ef8a22", done: "#6f8fb0", leave: "#3f8ee6", out: "#8b9095" };
 const POD_W = 4.6, POD_D = 4.9;
 
 const initialsOf = (name) => name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || "").join("");
@@ -15,14 +15,14 @@ const tokenTexture = (name, state) => canvasTexture(160, 160, (c) => {
   c.fillStyle = "#ffffff";
   c.beginPath(); c.arc(80, 80, 62, 0, 7); c.fill();
   c.fillStyle = "#171a1e";
-  c.font = "600 56px 'Geist Variable', system-ui, sans-serif";
+  c.font = "600 56px 'Barlow Semi Condensed', system-ui, sans-serif";
   c.textAlign = "center"; c.textBaseline = "middle";
   c.fillText(initialsOf(name), 80, 84);
 });
 
 function labelSprite(text, { size = 0.34, bg = "#171a1e", fg = "#ffffff" } = {}) {
   const probe = document.createElement("canvas").getContext("2d");
-  probe.font = "600 44px 'Geist Variable', system-ui, sans-serif";
+  probe.font = "600 44px 'Barlow Semi Condensed', system-ui, sans-serif";
   const w = Math.ceil(probe.measureText(text).width) + 48;
   const tex = canvasTexture(w, 76, (c) => {
     c.fillStyle = bg;
@@ -89,6 +89,12 @@ export function createOffice(host, { people, night = false, companyName = "", on
   materials.floor.map.repeat.set(W / 5, D / 5);
   batch.add(box(W, 0.02, D), "floor", 0, 0, 0);
   batch.add(box(W + 0.3, 0.5, D + 0.3, 0.06), "slab", 0, -0.27, 0);
+  // Painted walkways: the safety-yellow floor lines the product is named after.
+  const lane = (w, d, x, z) => batch.add(box(w, 0.006, d), "line", x, 0.0135, z);
+  const laneZ = D / 2 - 2.15;
+  for (const z of [laneZ, laneZ - 0.95]) lane(deskW + 0.2, 0.07, left + deskW / 2 + 0.8, z);
+  for (const x of [sideX - 0.95, sideX - 0.15]) lane(0.07, D - 2.6, x, -0.55);
+  for (let x = left + 1.4; x < sideX - 1.4; x += 1.1) lane(0.5, 0.05, x, laneZ - 0.475);
   // Back wall with a run of windows, and a lower left wall.
   batch.add(box(W, 0.85, 0.2), "wall", 0, 0.43, back);
   batch.add(box(W, 0.35, 0.2), "wall", 0, 3.25, back);
@@ -244,7 +250,7 @@ export function createOffice(host, { people, night = false, companyName = "", on
       c.fillStyle = "#171a1e"; c.fillRect(0, 0, w, h);
       c.fillStyle = "#ffffff";
       let size = 72;
-      do { c.font = `600 ${size}px 'Geist Variable', system-ui, sans-serif`; size -= 4; } while (c.measureText(companyName).width > w - 60 && size > 28);
+      do { c.font = `600 ${size}px 'Barlow Semi Condensed', system-ui, sans-serif`; size -= 4; } while (c.measureText(companyName).width > w - 60 && size > 28);
       c.textAlign = "center"; c.textBaseline = "middle";
       c.fillText(companyName, w / 2, h / 2 + 4);
     });
@@ -269,8 +275,48 @@ export function createOffice(host, { people, night = false, companyName = "", on
   plant(batch, rx + 2.2, rz, 0.85);
   for (let i = 1; i < cols; i++) plant(batch, left + 0.7 + i * POD_W, D / 2 - 0.75, 0.8);
 
+  // A punch terminal by reception and a station clock that keeps the real time.
+  batch.add(box(0.12, 1.15, 0.12), "trim", rx - 2.1, 0.575, rz);
+  batch.add(box(0.46, 0.56, 0.2, 0.04), "line", rx - 2.1, 1.36, rz);
+  batch.add(box(0.34, 0.2, 0.02), "dark", rx - 2.1, 1.49, rz + 0.11);
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) batch.add(box(0.07, 0.05, 0.02), "dark", rx - 2.2 + c * 0.1, 1.28 - r * 0.07, rz + 0.11);
+
   batch.flush(world);
   outside.flush(city);
+
+  const clock = new THREE.Group();
+  clock.position.set(left + deskW / 2, 3.05, back + 0.3);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.62, 48), new THREE.MeshStandardMaterial({ color: "#f4f5f6", roughness: 0.5 }));
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.055, 12, 64), materials.trim);
+  clock.add(face, rim);
+  const inkMat = new THREE.MeshBasicMaterial({ color: "#1d2126" });
+  for (let i = 0; i < 12; i++) {
+    const tick = new THREE.Mesh(box(0.028, i % 3 ? 0.07 : 0.13, 0.012), inkMat);
+    const a = (i / 12) * Math.PI * 2;
+    tick.position.set(Math.sin(a) * 0.5, Math.cos(a) * 0.5, 0.01);
+    tick.rotation.z = -a;
+    clock.add(tick);
+  }
+  const hand = (len, wide, color, z) => {
+    const geo = box(wide, len, 0.012);
+    geo.translate(0, len / 2 - 0.05, 0);
+    const mesh = new THREE.Mesh(geo, color);
+    mesh.position.z = z;
+    clock.add(mesh);
+    return mesh;
+  };
+  const hour = hand(0.34, 0.055, inkMat, 0.03);
+  const minute = hand(0.5, 0.035, inkMat, 0.045);
+  const second = hand(0.54, 0.014, new THREE.MeshBasicMaterial({ color: "#d0463a" }), 0.06);
+  world.add(clock);
+  const setClock = () => {
+    const now = new Date();
+    const s = now.getSeconds() + now.getMilliseconds() / 1000;
+    second.rotation.z = (-s / 60) * Math.PI * 2;
+    minute.rotation.z = (-(now.getMinutes() + s / 60) / 60) * Math.PI * 2;
+    hour.rotation.z = (-((now.getHours() % 12) + now.getMinutes() / 60) / 12) * Math.PI * 2;
+  };
+  setClock();
   city.traverse((o) => (o.castShadow = false));
 
   /* ---------- Light ---------- */
@@ -292,8 +338,9 @@ export function createOffice(host, { people, night = false, companyName = "", on
 
   function setNight(value) {
     night = value;
-    scene.background = new THREE.Color(night ? "#101215" : "#e9e6df");
-    hemi.intensity = night ? 0.42 : 0.95;
+    const surround = getComputedStyle(document.documentElement).getPropertyValue("--sunken").trim() || "#1e2328";
+    scene.background = new THREE.Color(night ? "#15181b" : surround);
+    hemi.intensity = night ? 0.42 : 1.05;
     hemi.color.set(night ? "#8fa3c4" : "#ffffff");
     sun.intensity = night ? 0.55 : 2.1;
     sun.color.set(night ? "#9fb4ff" : "#fff0da");
@@ -302,8 +349,8 @@ export function createOffice(host, { people, night = false, companyName = "", on
     warm.forEach((l) => { l.intensity = 14; if (night) scene.add(l); else scene.remove(l); });
     materials.lamp.emissiveIntensity = night ? 2.4 : 0.4;
     materials.sky.color.set(night ? "#1a2030" : "#bfd6e4");
-    materials.tower.color.set(night ? "#1c2230" : "#aab9c4");
-    materials.lit.color.set(night ? "#ffd58f" : "#dbe7ee");
+    materials.tower.color.set(night ? "#1c2230" : "#4b5763");
+    materials.lit.color.set(night ? "#ffd58f" : "#c9d8e4");
     stage.renderer.toneMappingExposure = night ? 1.05 : 0.92;
     scene.environmentIntensity = night ? 0.25 : 0.7;
     poolMat.opacity = night ? 0.25 : 0.1;
@@ -315,7 +362,7 @@ export function createOffice(host, { people, night = false, companyName = "", on
   let selected = null;
   let hovered = null;
   const loungeSpot = (i) => new THREE.Vector3(roomMid + Math.cos(i * 2.4) * (0.9 + (i % 3) * 0.35), 1.55, lz + Math.sin(i * 2.4) * (0.8 + (i % 2) * 0.4));
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.035, 8, 64), new THREE.MeshBasicMaterial({ color: "#ff6a3d", toneMapped: false }));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.035, 8, 64), new THREE.MeshBasicMaterial({ color: "#f2c200", toneMapped: false }));
   ring.rotation.x = -Math.PI / 2;
   ring.visible = false;
   world.add(ring);
@@ -420,6 +467,7 @@ export function createOffice(host, { people, night = false, companyName = "", on
   };
 
   tick = (t, dt) => {
+    setClock();
     for (const desk of desks.values()) {
       if (!desk.token?.visible) continue;
       if (desk.t < 1) {
@@ -514,9 +562,10 @@ export function createOffice(host, { people, night = false, companyName = "", on
     frame: { W, D, span, left, deskW, roomMid, lz, mz },
     dispose() {
       cleanups.forEach((f) => f());
-      for (const m of [...screens, screenOff, screenBreak, chairMat, chairAway, lampOn, lampOff, ...Object.values(materials)]) { m.map?.dispose(); m.dispose(); }
-      chairGeo.dispose(); screenGeo.dispose();
-      stage.dispose();
+      stage.dispose(() => {
+        for (const m of [...screens, screenOff, screenBreak, chairMat, chairAway, lampOn, lampOff, ...Object.values(materials)]) { m.map?.dispose(); m.dispose(); }
+        chairGeo.dispose(); screenGeo.dispose();
+      });
     },
   };
 }

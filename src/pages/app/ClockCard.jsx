@@ -4,6 +4,7 @@ import { useSession } from "../../lib/session.jsx";
 import { fmtDay, fmtMinutes, fmtTime } from "../../lib/format.js";
 import { workedMinutes, breakTotal } from "../../../shared/rules.js";
 import { Button, Card, Form, Field, Load, useAct } from "../../ui/kit.jsx";
+import FlipClock from "../../ui/FlipClock.jsx";
 
 const clockFace = (ms) => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -57,7 +58,7 @@ export default function ClockCard() {
               </Form>
             ) : (
               <>
-                <div className="clock-time num" role="timer">{clockFace(live)}</div>
+                <FlipClock value={clockFace(live)} />
                 <div className="meter" role="img" aria-label={`${Math.round(pct)}% of a ${fmtMinutes(org.standard_minutes)} day`}><i style={{ width: `${pct}%` }} /></div>
                 <dl className="clock-facts">
                   <div><dt>Clocked in</dt><dd>{todays.length ? fmtTime(todays.at(-1).clock_in, org.timezone) : "--:--"}</dd></div>

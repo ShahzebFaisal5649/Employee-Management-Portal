@@ -127,6 +127,7 @@ export default [
     const target = await member(db.query, me, params.id);
     if (target.id === me.id) fail(400, "You cannot delete your own account.");
     if (target.role === "owner") fail(400, "Change this person's role before deleting them.");
+    await db.query("update assets set holder_id=null, received_at=null, status=case when status='assigned' then 'available' else status end where holder_id=$1", [target.id]);
     await db.query("delete from users where id=$1", [target.id]);
     await audit(db.query, me, `${me.name} deleted ${target.name} and their records`);
     return { ok: true };

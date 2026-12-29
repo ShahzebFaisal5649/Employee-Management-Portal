@@ -1,5 +1,5 @@
 // Bump when statements are added. Every statement must be safe to run again.
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 export const SCHEMA = [
 `create table if not exists meta (id int primary key, version int not null)`,
 `create table if not exists orgs (
@@ -95,5 +95,46 @@ export const SCHEMA = [
 `create table if not exists audit (
   id serial primary key, org_id int not null references orgs(id) on delete cascade,
   actor_id int references users(id) on delete set null, action text not null,
+  at timestamptz not null default now())`,
+// Version 2: expenses, time corrections, shift cover, checklists and equipment.
+`create table if not exists expenses (
+  id serial primary key, org_id int not null references orgs(id) on delete cascade,
+  user_id int not null references users(id) on delete cascade, spent_on date not null,
+  category text not null, amount numeric not null, description text not null,
+  receipt_name text not null default '', receipt_mime text not null default '', receipt_data text not null default '',
+  status text not null default 'pending' check (status in ('pending','approved','rejected','paid','cancelled')),
+  decided_by int references users(id) on delete set null, note text not null default '',
+  run_id int references payroll_runs(id) on delete set null, created_at timestamptz not null default now())`,
+`create index if not exists expenses_org on expenses(org_id, status)`,
+`create table if not exists time_requests (
+  id serial primary key, org_id int not null references orgs(id) on delete cascade,
+  user_id int not null references users(id) on delete cascade, entry_id int references attendance(id) on delete set null,
+  work_date date not null, start_time text not null, end_time text not null, break_minutes int not null default 0,
+  reason text not null, status text not null default 'pending' check (status in ('pending','approved','rejected','cancelled')),
+  decided_by int references users(id) on delete set null, note text not null default '',
+  created_at timestamptz not null default now())`,
+`create table if not exists shift_swaps (
+  id serial primary key, org_id int not null references orgs(id) on delete cascade,
+  shift_id int not null references shifts(id) on delete cascade,
+  from_user int not null references users(id) on delete cascade,
+  to_user int references users(id) on delete cascade, reason text not null default '',
+  status text not null default 'open' check (status in ('open','accepted','approved','declined','cancelled')),
+  decided_by int references users(id) on delete set null, created_at timestamptz not null default now())`,
+`create table if not exists tasks (
+  id serial primary key, org_id int not null references orgs(id) on delete cascade,
+  subject_id int not null references users(id) on delete cascade,
+  assignee_id int references users(id) on delete set null, list text not null, title text not null,
+  due date, done_at timestamptz, done_by int references users(id) on delete set null,
+  created_by int references users(id) on delete set null, created_at timestamptz not null default now())`,
+`create table if not exists assets (
+  id serial primary key, org_id int not null references orgs(id) on delete cascade,
+  tag text not null, kind text not null, name text not null, serial_no text not null default '',
+  holder_id int references users(id) on delete set null,
+  status text not null default 'available' check (status in ('available','assigned','repair','retired')),
+  received_at timestamptz, fault text not null default '', is_example boolean not null default false,
+  created_at timestamptz not null default now(), unique (org_id, tag))`,
+`create table if not exists asset_events (
+  id serial primary key, org_id int not null references orgs(id) on delete cascade,
+  asset_id int not null references assets(id) on delete cascade, what text not null,
   at timestamptz not null default now())`,
 ];

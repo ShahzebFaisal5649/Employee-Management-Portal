@@ -1,4 +1,4 @@
-import { fail, v, isAdmin, needAdmin, member, canManage, visibleIds, notify, adminIds, audit } from "../lib.js";
+import { fail, v, isAdmin, needAdmin, member, canManage, visibleIds, notify, approverIds, audit } from "../lib.js";
 import { dayInZone, addDays, niceDay } from "../../shared/time.js";
 import { leaveDays, balanceOf } from "../../shared/rules.js";
 
@@ -61,8 +61,7 @@ export default [
       if (!balance.unlimited && days > balance.left) fail(400, `Only ${balance.left} day(s) of ${type.name.toLowerCase()} are left.`);
       await q("insert into leave_requests (org_id, user_id, type_id, start_date, end_date, half_day, days, reason) values ($1,$2,$3,$4,$5,$6,$7,$8)",
         [me.org_id, me.id, type.id, from, to, half, days, reason]);
-      const approvers = me.manager_id ? [me.manager_id] : await adminIds(q, me.org_id);
-      await notify(q, me.org_id, approvers.filter((id) => id !== me.id), `${me.name} requested leave`, `${type.name}, ${niceDay(from)} to ${niceDay(to)} (${days} day(s))`, "/app/leave/approvals");
+      await notify(q, me.org_id, await approverIds(q, me), `${me.name} requested leave`, `${type.name}, ${niceDay(from)} to ${niceDay(to)} (${days} day(s))`, "/app/leave/approvals");
       return { ok: true, days };
     });
   }],

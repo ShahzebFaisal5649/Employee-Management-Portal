@@ -44,7 +44,7 @@ export default [
     const only = query.user ? (await member(db.query, me, query.user)).id : null;
     if (only && only !== me.id && !isAdmin(me)) fail(403, "You cannot see this person's documents.");
     const rows = await db.query(
-      `select d.id, d.owner_id, d.title, d.category, d.filename, d.mime, d.size, d.needs_ack, d.created_at,
+      `select d.id, d.owner_id, d.title, d.category, d.filename, d.mime, d.size, d.needs_ack, d.created_at, d.uploaded_by,
          o.name as owner, a.at as acked_at,
          (select count(*)::int from document_acks k where k.document_id=d.id) as acks
        from documents d left join users o on o.id=d.owner_id
@@ -92,7 +92,7 @@ export default [
   }],
   ["DELETE", "/documents/:id", async ({ db, me, params }) => {
     const doc = await document(db, me, params.id);
-    if (!isAdmin(me) && doc.owner_id !== me.id) fail(403, "Only admins can delete company documents.");
+    if (!isAdmin(me) && (doc.owner_id !== me.id || doc.uploaded_by !== me.id)) fail(403, "Only admins can delete documents the company added.");
     await db.query("delete from documents where id=$1", [doc.id]);
     await audit(db.query, me, `${me.name} deleted "${doc.title}"`);
     return { ok: true };

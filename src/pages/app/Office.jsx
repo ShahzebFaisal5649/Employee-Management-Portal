@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useApi } from "../../lib/api.js";
 import { useSession } from "../../lib/session.jsx";
@@ -10,16 +10,15 @@ import OfficeView from "../../three/OfficeView.jsx";
 const VIEWS = [["overview", "Overview"], ["plan", "Floor plan"], ["desks", "Desks"], ["meeting", "Meeting room"], ["lounge", "Lounge"]];
 
 export default function Office() {
-  const { org, theme } = useSession();
+  const { org } = useSession();
   const floor = useApi("/presence", { poll: 30000 });
   const [params] = useSearchParams();
   const [selected, setSelected] = useState(Number(params.get("person")) || null);
   const [filter, setFilter] = useState("all");
   const [q, setQ] = useState("");
   const [view, setView] = useState("overview");
-  const [night, setNight] = useState(theme === "dark");
+  const [night, setNight] = useState(false);
   const office = useRef(null);
-  useEffect(() => setNight(theme === "dark"), [theme]);
 
   return (
     <>

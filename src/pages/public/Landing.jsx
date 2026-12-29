@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import Story from "./Story.jsx";
 import Icon, { Logo } from "../../ui/Icon.jsx";
 import { useSession } from "../../lib/session.jsx";
+import Lockers from "../../three/Lockers.jsx";
 
 export function useReveal() {
   useEffect(() => {
@@ -50,12 +51,60 @@ const PayPanel = () => (
   </div>
 );
 
+const ExpensePanel = () => (
+  <div className="panel p-pay">
+    <div className="p-row"><b>Train to the client</b><span>Travel</span></div>
+    <div className="p-row line"><span>Receipt attached</span><span className="num">42.80</span></div>
+    <div className="p-row line"><span>Approved by manager</span><span>Yes</span></div>
+    <div className="p-row total"><b>On the next payslip</b><b className="num">+ 42.80</b></div>
+  </div>
+);
+const CoverPanel = () => (
+  <div className="panel p-leave">
+    <div className="p-row"><b>Fri, 09:00 to 17:30</b><span>Needs cover</span></div>
+    <div className="p-row line"><span>Offered to the team</span><span>Done</span></div>
+    <div className="p-row line"><span>Taken by a colleague</span><span>Done</span></div>
+    <div className="p-request"><div><b>Manager sign-off</b><span>The rota updates on approval</span></div><span className="p-btn solid">Approve</span></div>
+  </div>
+);
+
 const FEATURES = [
   ["Time", "Clock in, breaks and timesheets", "Live timers for staff, a weekly grid for managers, corrections with a trail of who changed what, and CSV export.", ClockPanel],
   ["Leave", "Balances that are never out of date", "Working days only, holidays skipped, half days, overlap checks, a team calendar and an approvals inbox.", LeavePanel],
   ["Schedule", "Plan the week, then publish it", "Draft shifts stay private until you publish. Copy last week in one click; approved leave is respected.", WeekPanel],
+  ["Expenses", "Claims that pay themselves", "Staff attach the receipt, their manager approves, and the amount lands on the next payslip automatically.", ExpensePanel],
+  ["Cover", "Swap a shift without the group chat", "Offer a published shift, a colleague takes it, a manager signs it off and the rota updates.", CoverPanel],
   ["Payroll", "From hours to payslips", "Pro-rata pay, overtime and unpaid leave calculated for you, manual adjustments, PDF payslips and a locked record.", PayPanel],
 ];
+
+const KIT = [
+  ["EQ-101", "Laptop", "assigned"], ["EQ-102", "Monitor", "available"], ["EQ-103", "Headset", "assigned"],
+  ["EQ-104", "Access card", "assigned"], ["EQ-105", "Key", "available"], ["EQ-106", "Phone", "repair"],
+].map(([tag, kind, status], i) => ({ id: i + 1, tag, kind, status }));
+
+function KitStory() {
+  const [open, setOpen] = useState(1);
+  const [touched, setTouched] = useState(false);
+  useEffect(() => {
+    if (touched || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = setInterval(() => !document.hidden && setOpen((n) => (n % KIT.length) + 1), 2800);
+    return () => clearInterval(id);
+  }, [touched]);
+  return (
+    <section className="land-section" id="kit">
+      <h2 className="land-title" data-reveal>Every laptop and key <em>has a name on it.</em></h2>
+      <div className="kit-story" data-reveal>
+        <div>
+          <ul>
+            {["Hand out items and see who holds each one", "The holder confirms they received it", "Faults are reported straight from the locker", "Onboarding and offboarding checklists keep the handover on time"].map((t) => <li key={t}><Icon name="check" />{t}</li>)}
+          </ul>
+          <small>Illustration. Click a door to open it.</small>
+        </div>
+        <Lockers items={KIT} selected={open} onSelect={(id) => { setTouched(true); setOpen(id); }} />
+      </div>
+    </section>
+  );
+}
 
 const ROLES = {
   Admins: ["Set up the company, departments, holidays and leave types", "Add people and hand each one a private sign-in link", "Run payroll, publish announcements and documents", "Read the activity log of every important change"],
@@ -82,6 +131,7 @@ export default function Landing() {
         <Link to="/" className="brand"><Logo /> Floorline</Link>
         <nav aria-label="Page">
           <a href="#features">Features</a>
+          <a href="#kit">Equipment</a>
           <a href="#roles">For your team</a>
           <a href="#security">Security</a>
         </nav>
@@ -94,6 +144,7 @@ export default function Landing() {
       </header>
 
       <Story />
+      <hr className="hazard" />
 
       <main>
         <section className="land-section" id="features">
@@ -109,6 +160,8 @@ export default function Landing() {
             </div>
           ))}
         </section>
+
+        <KitStory />
 
         <section className="land-section roles" id="roles">
           <h2 className="land-title" data-reveal>Each person sees <em>their own</em> part.</h2>
@@ -144,7 +197,7 @@ export default function Landing() {
           </div>
         </section>
       </main>
-      <footer className="land-foot"><span className="brand"><Logo size={20} /> Floorline</span><span>Attendance, leave, scheduling and payroll</span><Link to="/signin">Sign in</Link></footer>
+      <footer className="land-foot"><span className="brand"><Logo size={20} /> Floorline</span><span>Attendance, leave, shifts, expenses, equipment and payroll</span><Link to="/signin">Sign in</Link></footer>
     </div>
   );
 }

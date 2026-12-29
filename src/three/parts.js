@@ -49,34 +49,41 @@ export function makeBatch(materials) {
 
 export function makeMaterials() {
   const std = (color, roughness = 0.7, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, envMapIntensity: 0.35, ...extra });
+  // Power-floated concrete: a flat grey with aggregate speckle and saw-cut joints.
   const planks = canvasTexture(512, 512, (c) => {
-    const tones = ["#b59069", "#ac8761", "#bd9972", "#a8835e"];
-    for (let row = 0; row < 16; row++) {
-      for (let col = -1; col < 4; col++) {
-        const x = col * 170 + ((row * 67) % 170);
-        c.fillStyle = tones[(row * 3 + col * 5 + 20) % 4];
-        c.fillRect(x, row * 32, 168, 30);
-      }
+    c.fillStyle = "#9ea3a7";
+    c.fillRect(0, 0, 512, 512);
+    let seed = 7;
+    const next = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    for (let i = 0; i < 5200; i++) {
+      const tone = 130 + Math.floor(next() * 70);
+      c.fillStyle = `rgba(${tone},${tone + 3},${tone + 6},${0.25 + next() * 0.4})`;
+      const size = next() * (i % 40 ? 2.6 : 11);
+      c.fillRect(next() * 512, next() * 512, size, size);
     }
+    c.fillStyle = "rgba(40,45,50,.35)";
+    c.fillRect(0, 0, 512, 2);
+    c.fillRect(0, 0, 2, 512);
   });
   planks.wrapS = planks.wrapT = THREE.RepeatWrapping;
   return {
-    floor: std("#ffffff", 0.55, 0, { map: planks }),
+    floor: std("#ffffff", 0.42, 0, { map: planks }),
     slab: std("#2b2d30", 0.9),
-    wall: std("#e6e2da", 0.9),
-    trim: std("#2c3036", 0.45, 0.5),
-    desk: std("#e9e4da", 0.42),
-    wood: std("#9a6b43", 0.5),
+    wall: std("#c9ced2", 0.9),
+    trim: std("#30373e", 0.4, 0.65),
+    desk: std("#e4e6e8", 0.4),
+    wood: std("#86684c", 0.52),
     metal: std("#8f959c", 0.3, 0.85),
     dark: std("#25282d", 0.55, 0.2),
     plastic: std("#d7d9da", 0.5),
-    fabric: std("#3d5560", 0.95),
-    fabric2: std("#b4532a", 0.95),
-    cream: std("#d8ccb6", 0.95),
+    fabric: std("#46535f", 0.95),
+    fabric2: std("#c9a31a", 0.9),
+    cream: std("#b9bfc5", 0.95),
+    line: std("#f2c200", 0.55),
     leaf: std("#3f7048", 0.8),
     leaf2: std("#5d8a54", 0.8),
-    pot: std("#b8623f", 0.75),
-    white: std("#f4f2ec", 0.6),
+    pot: std("#3b434b", 0.6, 0.4),
+    white: std("#f1f3f4", 0.6),
     glass: std("#bcd8de", 0.05, 0.1, { transparent: true, opacity: 0.16, depthWrite: false }),
     lamp: std("#fff1d4", 0.4, 0, { emissive: "#ffcc7a", emissiveIntensity: 0.4 }),
     sky: new THREE.MeshBasicMaterial({ color: "#bfd6e4" }),

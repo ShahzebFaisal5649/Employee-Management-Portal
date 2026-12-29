@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Floorline documentation</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font: 10.5pt/1.55 "Barlow", "Segoe UI", sans-serif; color: #1d2227; }
+  h1 { font: 700 44pt/1 "Barlow Condensed", "Arial Narrow", sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+  h2 { font: 700 19pt/1.1 "Barlow Condensed", "Arial Narrow", sans-serif; text-transform: uppercase; border-left: 8px solid #f2c200; padding-left: 10px; margin: 26px 0 10px; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 14px 0 4px; break-after: avoid; }
+  p, ul, table, pre { margin-bottom: 8px; }
+  ul { padding-left: 18px; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid #c7cdd3; padding: 5px 8px; }
+  th { background: #30373e; color: #f1f3f4; }
+  tr { break-inside: avoid; }
+  code, pre { font: 9pt/1.5 Consolas, monospace; }
+  pre { background: #eef0f2; padding: 10px 12px; break-inside: avoid; }
+  figure { margin: 10px 0 14px; break-inside: avoid; }
+  img { width: 100%; border: 1px solid #c7cdd3; }
+  figcaption { font-size: 9pt; color: #555e67; margin-top: 3px; }
+  .cover { background: #24292e; color: #f1f3f4; padding: 28px 26px; border-bottom: 12px solid #f2c200; margin-bottom: 8px; }
+  .cover p { margin: 8px 0 0; color: #d2d7db; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; break-inside: avoid; }
+</style>
+</head>
+<body>
+<div class="cover">
+  <h1>Floorline</h1>
+  <p>Attendance, leave, scheduling, expenses, equipment and payroll in one workspace. Product and technical documentation.</p>
+</div>
+
+<h2>Overview</h2>
+<p>Floorline is a web application for a small or mid-sized company. Each company has its own workspace. Staff clock in, request leave and expenses and see their shifts; managers approve for their own team; admins run people, equipment and payroll. The office floor is a 3D view of who is where.</p>
+<figure><img src="screenshots/dashboard.jpg" alt="Dashboard"><figcaption>Dashboard of a manager or admin. Names and figures in the screenshots are invented.</figcaption></figure>
+
+<h2>Features by role</h2>
+<table>
+  <tr><th>Task</th><th>Owner</th><th>Admin</th><th>Manager</th><th>Employee</th></tr>
+  <tr><td>Clock in and out, request leave, claim expenses, ask for time corrections</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+  <tr><td>Offer own shifts for cover, take offered shifts, tick own checklist tasks</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+  <tr><td>Confirm equipment received and report faults on it</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+  <tr><td>Approve leave, expenses, corrections and shift cover; edit time</td><td>All</td><td>All</td><td>Own team</td><td>No</td></tr>
+  <tr><td>Build schedules, view reports, add tasks about people</td><td>All</td><td>All</td><td>Own team</td><td>No</td></tr>
+  <tr><td>Add people, see salaries, run payroll, mark claims paid</td><td>Yes</td><td>Yes</td><td>No</td><td>No</td></tr>
+  <tr><td>Manage equipment, start checklist templates, publish announcements, change settings</td><td>Yes</td><td>Yes</td><td>No</td><td>No</td></tr>
+  <tr><td>Appoint or edit owners</td><td>Yes</td><td>No</td><td>No</td><td>No</td></tr>
+</table>
+<p>Nobody approves their own leave, expense, correction or shift swap, except an owner.</p>
+
+<h2>Main workflows</h2>
+<h3>Expenses</h3>
+<p>A claim has an amount, date (not in the future, at most 180 days old), category, description and an optional receipt (PDF, PNG or JPEG up to 1 MB). The person's manager, or the admins if there is no active manager, is notified. An approved claim is added to that person's payslip when the next payroll month is calculated, and becomes paid when the month is finalised. An admin can instead mark it paid outside payroll, but not while it sits in a draft, so it cannot be paid twice. Deleting a draft returns its claims to the queue.</p>
+<h3>Time corrections</h3>
+<p>Staff choose a day in the last 60 days and give start, end, break and a reason. The request is checked against the same overlap rules as a manual entry. Approval writes the timesheet entry and records who changed it.</p>
+<h3>Shift cover</h3>
+<p>A published, upcoming shift can be offered to one colleague or to anyone. The colleague who accepts must not be on leave or already working then. A manager of the person giving up the shift approves or declines; approval moves the shift.</p>
+<h3>Checklists</h3>
+<p>Onboarding and offboarding templates create tasks for the person, their manager and the admin, with due dates counted from the first or last day. Single tasks can also be added.</p>
+<h3>Equipment</h3>
+<p>Admins register items with a unique tag, hand them out, take them back, send them for repair or retire them. The holder confirms receipt and reports faults. Managers see what their team holds, without serial numbers. Deleting a person returns their items to stock.</p>
+<figure><img src="screenshots/equipment.jpg" alt="Equipment lockers"><figcaption>Equipment lockers. Choosing a locker opens its door.</figcaption></figure>
+<div class="two">
+  <figure><img src="screenshots/expenses.jpg" alt="Expenses"><figcaption>Expense review</figcaption></figure>
+  <figure><img src="screenshots/office.jpg" alt="Office floor"><figcaption>Office floor</figcaption></figure>
+</div>
+
+<h2>Architecture</h2>
+<ul>
+  <li><b>Browser:</b> React 19 single page app built with Vite. three.js 0.180 is loaded only when a 3D view is needed; rendering pauses off screen, stops moving under reduced motion and falls back to a list without WebGL.</li>
+  <li><b>API:</b> one Node function (<code>api/index.js</code>) with a small router in <code>server/app.js</code>; route files in <code>server/routes/</code>.</li>
+  <li><b>Database:</b> Postgres in production (<code>DATABASE_URL</code>), embedded PGlite for local work and tests. All tables are in the <code>hr</code> schema.</li>
+  <li><b>Shared rules:</b> <code>shared/</code> holds date handling, leave and pay arithmetic, shift overlap and checklist templates, used by both sides.</li>
+</ul>
+
+<h2 style="break-before: page; margin-top: 0">Data model</h2>
+<table>
+  <tr><th>Tables</th><th>Contents</th></tr>
+  <tr><td>orgs, departments, users, sessions, invites, rate_limits</td><td>Workspaces, people, sign-in</td></tr>
+  <tr><td>attendance, breaks, time_requests</td><td>Clock records and correction requests</td></tr>
+  <tr><td>leave_types, leave_requests, holidays</td><td>Time off</td></tr>
+  <tr><td>shifts, shift_swaps</td><td>Rota and cover</td></tr>
+  <tr><td>expenses, payroll_runs, payslips</td><td>Claims and monthly pay</td></tr>
+  <tr><td>assets, asset_events</td><td>Equipment and its history</td></tr>
+  <tr><td>tasks</td><td>Checklists</td></tr>
+  <tr><td>documents, document_acks, announcements, notifications, audit, meta</td><td>Records, messages, activity log, schema version</td></tr>
+</table>
+
+<h2>API</h2>
+<p>All paths are under <code>/api</code>. Requests other than GET need the header <code>X-Requested-With: floorline</code>. Errors are returned as <code>{"error": "..."}</code> with status 400, 401, 403, 404, 409, 413, 429 or 503.</p>
+<table>
+  <tr><th>Area</th><th>Routes</th></tr>
+  <tr><td>Accounts</td><td>POST signup, signin, signout, password; GET me; GET and POST invite/:token; PATCH profile</td></tr>
+  <tr><td>People</td><td>GET and POST people; GET, PATCH and DELETE people/:id; POST people/:id/invite</td></tr>
+  <tr><td>Time</td><td>GET and POST clock; GET presence, timesheet; POST attendance; PATCH and DELETE attendance/:id</td></tr>
+  <tr><td>Corrections</td><td>GET and POST corrections; POST corrections/:id/decide and /cancel</td></tr>
+  <tr><td>Leave</td><td>GET and POST leave; POST leave/:id/cancel and /decide; GET approvals, calendar; POST and DELETE holidays</td></tr>
+  <tr><td>Schedule</td><td>GET and POST shifts; DELETE shifts/:id; POST shifts/publish, shifts/copy; GET and POST swaps; POST swaps/:id/accept, /decide, /cancel</td></tr>
+  <tr><td>Expenses</td><td>GET and POST expenses; GET expenses/:id/receipt; POST expenses/:id/decide, /cancel, /paid</td></tr>
+  <tr><td>Payroll</td><td>GET and POST payroll; GET and DELETE payroll/:id; POST payroll/:id/finalise; PATCH payslips/:id</td></tr>
+  <tr><td>Equipment</td><td>GET and POST assets; POST assets/:id/assign, /status, /received, /fault; DELETE assets/:id</td></tr>
+  <tr><td>Checklists</td><td>GET and POST tasks; POST tasks/apply, tasks/:id/toggle; DELETE tasks/:id</td></tr>
+  <tr><td>Other</td><td>GET dashboard, reports, search, settings; company, departments, leave types; announcements, documents, notifications; example data</td></tr>
+</table>
+
+<h2>Setup and deployment</h2>
+<pre>npm install
+npm run dev       # http://localhost:5173 with an in-memory database
+npm test
+npm run build &amp;&amp; npm start   # http://localhost:5000</pre>
+<p>On Vercel, connect a Postgres database so that <code>DATABASE_URL</code> is set and deploy. Tables are created on the first request. Version 2 of the schema only adds tables (time_requests, shift_swaps, expenses, tasks, assets, asset_events), so the previous release keeps working against the same database.</p>
+
+<h2>QA results</h2>
+<p>Automated: 29 tests covering business rules, the API, the newer workflows and permissions (staff are refused on every admin route tried, anonymous callers on every private route, and another workspace cannot reach records). Lint and production build pass.</p>
+<p>In a browser: every public and signed-in page was opened as owner, manager and employee at 1280 and 390 pixels wide in a headless Chromium shell, checking for console errors and sideways scrolling.</p>
+<h3>Problems found and fixed in this release</h3>
+<ul>
+  <li>An employee could delete a document the company had put in their personal file.</li>
+  <li>Overlapping night shifts (past midnight) were accepted.</li>
+  <li>Leave requests went only to the recorded manager, even after that account was deactivated.</li>
+  <li>A malformed address stopped the self-hosted production server.</li>
+  <li>Leaving a 3D view while it was still loading threw a script error.</li>
+  <li>Staff opening the reports address saw a loading error; they now get an explanation.</li>
+  <li>Found while testing the new workflows: a shift that had passed could still be taken over, and a manager could not add a task for themselves.</li>
+</ul>
+<p hidden></p>
+
+
+<h2>Known limits</h2>
+<ul>
+  <li>No email is sent. Invite links are copied and sent by hand; there is no self-service password reset.</li>
+  <li>Income tax and statutory contributions are not calculated and no money is moved.</li>
+  <li>Documents (2 MB each) and receipts (1 MB each) are stored in the database, each with a 100 MB workspace limit.</li>
+  <li>Screens refresh by polling rather than instantly.</li>
+  <li>The equipment lockers show up to twelve items at once; search and filters choose which.</li>
+</ul>
+</body>
+</html>

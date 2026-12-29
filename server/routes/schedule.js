@@ -1,8 +1,14 @@
 import { fail, v, isAdmin, member, canManage, notify, audit } from "../lib.js";
 import { addDays, niceDay } from "../../shared/time.js";
+import { shiftsClash } from "../../shared/rules.js";
 
 const needScheduler = (me) => isAdmin(me) || me.role === "manager" || fail(403, "Only managers and admins can change the schedule.");
 const scope = (me) => (isAdmin(me) ? "" : ` and user_id in (select id from users where manager_id=${Number(me.id)} or id=${Number(me.id)})`);
+
+export async function clashes(q, userId, shift) {
+  const near = await q("select day, start_time, end_time from shifts where user_id=$1 and day between $2 and $3", [userId, addDays(shift.day, -1), addDays(shift.day, 1)]);
+  return near.some((other) => shiftsClash(shift, other));
+}
 
 export default [
   ["GET", "/shifts", async ({ db, me, query }) => {
@@ -27,8 +33,7 @@ export default [
     const start = v.time(body.start_time, "Start time");
     const end = v.time(body.end_time, "End time");
     if (start === end) fail(400, "Start and end are the same time.");
-    const [clash] = await db.query("select 1 from shifts where user_id=$1 and day=$2 and start_time < $3 and end_time > $4", [target.id, day, end, start]);
-    if (clash) fail(409, "This overlaps another shift that day.");
+    if (await clashes(db.query, target.id, { day, start_time: start, end_time: end })) fail(409, "This overlaps another shift for the same person.");
     const [onLeave] = await db.query("select 1 from leave_requests where user_id=$1 and status='approved' and start_date <= $2 and end_date >= $2", [target.id, day]);
     if (onLeave) fail(409, `${target.name} is on approved leave that day.`);
     await db.query("insert into shifts (org_id, user_id, day, start_time, end_time, label) values ($1,$2,$3,$4,$5,$6)",

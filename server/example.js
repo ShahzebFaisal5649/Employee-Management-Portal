@@ -2,6 +2,7 @@
 // Everything it creates is flagged and can be removed again.
 import { fail, audit } from "./lib.js";
 import { addDays, dayInZone, weekStart, weekday, zonedToUtc } from "../shared/time.js";
+import { CHECKLISTS } from "../shared/rules.js";
 
 const PEOPLE = [
   ["Amara Okafor", "Engineering", "Engineering lead", 98000, "manager"], ["Daniel Reyes", "Engineering", "Backend engineer", 86000],
@@ -115,11 +116,58 @@ export async function addExample(q, org, me) {
   ]) {
     await q("insert into announcements (org_id, author_id, title, body, pinned, is_example) values ($1,$2,$3,$4,$5,true)", [org.id, me.id, title, body, pinned]);
   }
+  // Expense claims, a correction, shift cover, checklists and equipment.
+  const person = (i) => people[i].id;
+  for (const [i, back, category, amount, description, status] of [
+    [1, 3, "Travel", 42.8, "Train to the client workshop and back", "pending"],
+    [6, 5, "Equipment", 129, "Drawing tablet nibs and a stylus stand", "pending"],
+    [14, 9, "Meals", 68.4, "Lunch with the account team after the review", "approved"],
+    [2, 12, "Training", 240, "Accessibility course fee", "approved"],
+    [11, 30, "Travel", 18.5, "Parking for the off-site support day", "paid"],
+  ]) {
+    await q("insert into expenses (org_id, user_id, spent_on, category, amount, description, status, decided_by) values ($1,$2,$3,$4,$5,$6,$7,$8)",
+      [org.id, person(i), addDays(today, -back), category, amount, description, status, status === "pending" ? null : me.id]);
+  }
+  let fix = addDays(today, -2);
+  while (!workDay(fix)) fix = addDays(fix, -1);
+  await q("insert into time_requests (org_id, user_id, work_date, start_time, end_time, break_minutes, reason) values ($1,$2,$3,'08:45','17:40',35,'I forgot to clock out before the fire drill')", [org.id, person(3), fix]);
+
+  const ahead = await q("select s.id, s.user_id from shifts s join users u on u.id=s.user_id where s.org_id=$1 and u.is_example and s.published and s.day > $2 order by s.day, s.id limit 40", [org.id, today]);
+  // A Saturday shift, when nobody else is rostered, so that signing off the swap always works.
+  const [saturday] = await q("insert into shifts (org_id, user_id, day, start_time, end_time, label, published) values ($1,$2,$3,'10:00','14:00','Support desk',true) returning id",
+    [org.id, person(11), addDays(monday, 12)]);
+  await q("insert into shift_swaps (org_id, shift_id, from_user, to_user, reason, status) values ($1,$2,$3,$4,'Dentist in the morning','accepted')",
+    [org.id, saturday.id, person(11), person(12)]);
+  if (ahead[7]) await q("insert into shift_swaps (org_id, shift_id, from_user, reason) values ($1,$2,$3,'School event, can anyone take this one?')", [org.id, ahead[7].id, ahead[7].user_id]);
+
+  for (const [list, i, done] of [["Onboarding", 4, 3], ["Onboarding", 15, 1]]) {
+    for (const [n, [title, by, offset]] of CHECKLISTS[list].entries()) {
+      const assignee = by === "self" ? person(i) : me.id;
+      await q("insert into tasks (org_id, subject_id, assignee_id, list, title, due, done_at, done_by, created_by) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+        [org.id, person(i), assignee, list, title, addDays(today, offset + 2), n < done ? new Date().toISOString() : null, n < done ? assignee : null, me.id]);
+    }
+  }
+
+  let number = 100;
+  for (const [kind, name, holder, status, fault = ""] of [
+    ["Laptop", "14 inch developer laptop", 1, "assigned"], ["Laptop", "14 inch developer laptop", 2, "assigned"], ["Laptop", "Design laptop 16 inch", 6, "assigned"],
+    ["Monitor", "27 inch monitor", 3, "assigned"], ["Phone", "Support desk phone", 11, "assigned", "Handset crackles on long calls"], ["Headset", "Wireless headset", 12, "assigned"],
+    ["Access card", "Building access card", 15, "assigned"], ["Key", "Server room key", 0, "assigned"],
+    ["Laptop", "Spare laptop", null, "available"], ["Monitor", "24 inch monitor", null, "available"], ["Headset", "Wired headset", null, "available"], ["Phone", "Test handset", null, "repair", "Battery swelling"],
+  ]) {
+    number += 1;
+    const [row] = await q("insert into assets (org_id, tag, kind, name, serial_no, holder_id, status, received_at, fault, is_example) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,true) on conflict (org_id, tag) do nothing returning id",
+      [org.id, `EQ-${number}`, kind, name, `SN${org.id}${number}X`, holder === null ? null : person(holder), status, holder === null || holder === 15 ? null : new Date().toISOString(), fault]);
+    if (row) await q("insert into asset_events (org_id, asset_id, what) values ($1,$2,'Added to the register')", [org.id, row.id]);
+  }
+
   await audit(q, me, `${me.name} added example data`);
   return { people: people.length };
 }
 
 export async function removeExample(q, me) {
+  await q("delete from assets where org_id=$1 and is_example", [me.org_id]);
+  await q("update assets set holder_id=null, received_at=null, status='available' where org_id=$1 and status='assigned' and holder_id in (select id from users where org_id=$1 and is_example)", [me.org_id]);
   const rows = await q("delete from users where org_id=$1 and is_example returning id", [me.org_id]);
   await q("delete from announcements where org_id=$1 and is_example", [me.org_id]);
   await q("delete from payroll_runs r where org_id=$1 and not exists (select 1 from payslips p where p.run_id=r.id)", [me.org_id]);

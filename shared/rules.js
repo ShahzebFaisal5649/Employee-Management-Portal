@@ -74,3 +74,38 @@ export function computePayslip({ salary, startDate, period, workDays, holidays, 
 export const netPay = (slip) =>
   cents(Math.max(0, Number(slip.base) - Number(slip.unpaid_deduction) + Number(slip.overtime_pay) +
     (slip.adjustments || []).reduce((t, a) => t + Number(a.amount), 0)));
+
+// Two shifts clash when their minutes overlap, including shifts that run past midnight.
+export function shiftsClash(a, b) {
+  const span = (s) => {
+    const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+    const base = Date.parse(`${s.day}T00:00:00Z`) / 60000;
+    const start = base + mins(s.start_time);
+    const end = base + mins(s.end_time);
+    return [start, end > start ? end : end + 1440];
+  };
+  const [a1, a2] = span(a), [b1, b2] = span(b);
+  return a1 < b2 && b1 < a2;
+}
+
+export const EXPENSE_CATEGORIES = ["Travel", "Meals", "Lodging", "Equipment", "Training", "Other"];
+export const ASSET_KINDS = ["Laptop", "Monitor", "Phone", "Headset", "Access card", "Key", "Other"];
+
+// Starting checklists. "who" decides the assignee: the person, their manager or the admin who applied it.
+export const CHECKLISTS = {
+  Onboarding: [
+    ["Set your password and check your profile", "self", 0],
+    ["Read and acknowledge company documents", "self", 3],
+    ["Prepare a desk, laptop and access card", "admin", -1],
+    ["Add bank and payroll details", "admin", 3],
+    ["Walk through the team and the first week", "manager", 0],
+    ["Two week check-in", "manager", 14],
+  ],
+  Offboarding: [
+    ["Hand over current work", "self", -3],
+    ["Return laptop, cards and keys", "self", 0],
+    ["Agree the handover plan", "manager", -5],
+    ["Close accounts and building access", "admin", 0],
+    ["Prepare the final payslip", "admin", 5],
+  ],
+};

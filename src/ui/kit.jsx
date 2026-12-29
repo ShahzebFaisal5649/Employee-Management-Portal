@@ -18,7 +18,7 @@ export const Field = ({ label, hint, children }) => (
   </label>
 );
 
-const TONES = ["#b4532a", "#2f6f8f", "#4f7233", "#8a5a8f", "#80601a", "#3f6d68", "#a34455", "#4f5d8c"];
+const TONES = ["#2f6690", "#2d6a55", "#7a5a12", "#6b4e7d", "#8a4a32", "#3d6673", "#8c3f52", "#4a5a86"];
 export const toneOf = (name) => TONES[[...(name || "")].reduce((a, c) => a + c.charCodeAt(0), 0) % TONES.length];
 export const Avatar = ({ name, size = 32, state }) => (
   <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.36, background: toneOf(name) }}>

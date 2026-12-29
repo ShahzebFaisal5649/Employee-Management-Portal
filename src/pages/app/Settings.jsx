@@ -59,7 +59,7 @@ export default function Settings() {
             <thead><tr><th>Permission</th><th>Owner</th><th>Admin</th><th>Manager</th><th>Employee</th></tr></thead>
             <tbody>
               {[["Clock in and request leave", 1, 1, 1, 1], ["See directory and office floor", 1, 1, 1, 1], ["Approve leave and edit time", 1, 1, "Team", 0], ["Build schedules and see reports", 1, 1, "Team", 0],
-                ["Add people and see salaries", 1, 1, 0, 0], ["Run payroll and publish announcements", 1, 1, 0, 0], ["Change company settings", 1, 1, 0, 0], ["Appoint or edit owners", 1, 0, 0, 0]].map(([label, ...cells]) => (
+                ["Add people and see salaries", 1, 1, 0, 0], ["Run payroll and publish announcements", 1, 1, 0, 0], ["Claim expenses and request corrections", 1, 1, 1, 1], ["Approve expenses, corrections and shift cover", 1, 1, "Team", 0], ["Manage equipment and start checklists", 1, 1, 0, 0], ["Change company settings", 1, 1, 0, 0], ["Appoint or edit owners", 1, 0, 0, 0]].map(([label, ...cells]) => (
                 <tr key={label}><th scope="row">{label}</th>{cells.map((c, i) => <td key={i}>{c === 1 ? <Icon name="check" aria-label="Yes" aria-hidden="false" role="img" /> : c === 0 ? <span className="muted">No</span> : c}</td>)}</tr>
               ))}
             </tbody>

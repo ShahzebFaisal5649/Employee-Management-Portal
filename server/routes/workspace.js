@@ -52,7 +52,20 @@ export default [
               (select count(*)::int from users where org_id=$1 and salary>0) as salaries,
               (select count(*)::int from holidays where org_id=$1) as holidays,
               (select count(*)::int from users where org_id=$1 and is_example) as example`, [org.id]);
-    return { today, counts, headcount: active.length, trend, departments, pending, away, byType, news, toAck, myShifts, setup };
+    // Things waiting on this person in the newer workflows.
+    const others = ids.filter((id) => me.role === "owner" || id !== me.id);
+    const n = async (sql, params) => Number((await q(sql, params))[0].n);
+    const attention = {
+      expenses: planner ? await n(`select count(*)::int as n from expenses where status='pending' and user_id in (${list(others)})`) : 0,
+      corrections: planner ? await n(`select count(*)::int as n from time_requests where status='pending' and user_id in (${list(others)})`) : 0,
+      cover: planner ? await n(`select count(*)::int as n from shift_swaps where status='accepted' and from_user in (${list(others)})`) : 0,
+      offers: await n(`select count(*)::int as n from shift_swaps s join shifts h on h.id=s.shift_id where s.org_id=$1 and s.status='open' and h.day >= $2
+        and s.from_user <> $3 and (s.to_user is null or s.to_user=$3)`, [org.id, today, me.id]),
+      tasks: await n("select count(*)::int as n from tasks where assignee_id=$1 and done_at is null", [me.id]),
+      equipment: await n("select count(*)::int as n from assets where holder_id=$1 and status='assigned' and received_at is null", [me.id]),
+    };
+
+    return { attention, today, counts, headcount: active.length, trend, departments, pending, away, byType, news, toAck, myShifts, setup };
   }],
 
   ["GET", "/reports", async ({ db, org, me, query }) => {

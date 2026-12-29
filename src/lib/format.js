@@ -25,6 +25,13 @@ export const ROLE = { owner: "Owner", admin: "Admin", manager: "Manager", employ
 export const isAdmin = (u) => u.role === "owner" || u.role === "admin";
 export const isPlanner = (u) => isAdmin(u) || u.role === "manager";
 
+export const toBase64 = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result).split(",")[1]);
+  reader.onerror = () => reject(new Error("Could not read that file."));
+  reader.readAsDataURL(file);
+});
+
 export function downloadBlob(filename, blob) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);

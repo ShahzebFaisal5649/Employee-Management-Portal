@@ -5,11 +5,11 @@ import { createStage } from "./stage.js";
 import { box, canvasTexture } from "./parts.js";
 
 // One hue, light to dark, for magnitude.
-const RAMP = ["#b9d3f4", "#86b2ec", "#5592e2", "#2f73cf", "#1c559f"];
+const RAMP = ["#8d97a1", "#b3a168", "#d3b339", "#f2c200", "#ff9f1a"];
 
 function text(value, { size = 0.42, color }) {
   const probe = document.createElement("canvas").getContext("2d");
-  probe.font = "500 40px 'Geist Variable', system-ui, sans-serif";
+  probe.font = "600 40px 'Barlow Semi Condensed', system-ui, sans-serif";
   const w = Math.ceil(probe.measureText(value).width) + 8;
   const map = canvasTexture(w, 56, (c) => {
     c.font = probe.font;
@@ -28,7 +28,7 @@ export function createSkyline(host, { rows, days, standard, dark, onHover }) {
   let tick = () => {};
   const stage = createStage(host, { fov: 28, onFrame: (t, dt) => tick(t, dt) });
   const { scene, camera } = stage;
-  scene.background = new THREE.Color(dark ? "#15171a" : "#ffffff");
+  scene.background = new THREE.Color(dark ? "#1e2328" : "#ffffff");
   const ink = dark ? "#c9ced4" : "#3d434a";
 
   const gap = 0.9;
@@ -43,7 +43,7 @@ export function createSkyline(host, { rows, days, standard, dark, onHover }) {
   Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: 80 });
   scene.add(sun);
 
-  const floor = new THREE.Mesh(box(W + 0.8, 0.15, D + 0.8, 0.05), new THREE.MeshStandardMaterial({ color: dark ? "#23262b" : "#e9e6df", roughness: 0.9 }));
+  const floor = new THREE.Mesh(box(W + 0.8, 0.15, D + 0.8, 0.05), new THREE.MeshStandardMaterial({ color: dark ? "#3a424a" : "#dfe2e5", roughness: 0.9 }));
   floor.position.y = -0.09;
   floor.receiveShadow = true;
   scene.add(floor);
@@ -77,12 +77,12 @@ export function createSkyline(host, { rows, days, standard, dark, onHover }) {
     scene.add(s);
   });
   const sheet = new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, 0.02, D + 0.2),
-    new THREE.MeshBasicMaterial({ color: "#e0662f", transparent: true, opacity: 0.14, depthWrite: false }));
+    new THREE.MeshBasicMaterial({ color: (dark ? "#f1f3f4" : "#1d2227"), transparent: true, opacity: 0.14, depthWrite: false }));
   sheet.position.y = standard * unit;
-  const edge = new THREE.LineSegments(new THREE.EdgesGeometry(sheet.geometry), new THREE.LineBasicMaterial({ color: "#e0662f" }));
+  const edge = new THREE.LineSegments(new THREE.EdgesGeometry(sheet.geometry), new THREE.LineBasicMaterial({ color: (dark ? "#f1f3f4" : "#1d2227") }));
   edge.position.copy(sheet.position);
   scene.add(sheet, edge);
-  const tag = text(`${standard} h day`, { color: dark ? "#ffa27d" : "#a93f18" });
+  const tag = text(`${standard} h day`, { color: dark ? "#f1f3f4" : "#1d2227" });
   tag.center.set(0, 0.5);
   tag.position.set(W / 2 + 0.3, standard * unit, -D / 2);
   scene.add(tag);

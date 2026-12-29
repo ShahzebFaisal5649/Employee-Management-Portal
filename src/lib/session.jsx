@@ -10,7 +10,7 @@ const readTheme = () => {
 
 export function SessionProvider({ children }) {
   const [state, setState] = useState({ status: "loading", user: null, org: null, problem: null });
-  const [theme, setTheme] = useState(() => readTheme() || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  const [theme, setTheme] = useState(() => readTheme() || "dark");
 
   const refresh = useCallback(async () => {
     try {
