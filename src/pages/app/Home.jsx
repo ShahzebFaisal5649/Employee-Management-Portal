@@ -93,6 +93,7 @@ export default function Home() {
           const trend = d.trend.map((t) => ({ key: t.day, short: fmtDay(t.day, { day: "numeric" }), label: fmtDay(t.day), value: planner ? t.people : t.hours }));
           return (
             <div className="grid-dash">
+              {!user.has_recovery && <p className="notice span-2"><Icon name="doc" size={16} /><Link to="/app/account">Create a recovery code so you can reset a forgotten password</Link></p>}
               {isAdmin(user) && <Setup setup={d.setup} />}
               <Attention attention={d.attention} />
               <ClockCard />

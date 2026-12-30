@@ -4,6 +4,7 @@ import { api } from "../../lib/api.js";
 import { useSession } from "../../lib/session.jsx";
 import { Field, Form, Button } from "../../ui/kit.jsx";
 import { Logo } from "../../ui/Icon.jsx";
+import RecoveryCode from "../../ui/RecoveryCode.jsx";
 import OfficeView from "../../three/OfficeView.jsx";
 import { FLOOR } from "./illustration.js";
 
@@ -46,6 +47,16 @@ const Password = ({ label = "Password", name = "password", autoComplete = "curre
   );
 };
 
+// Signing in waits until the person has seen their new code, because it is shown only once.
+function SaveCode({ data, onDone }) {
+  return (
+    <AuthShell title="Save your recovery code">
+      <RecoveryCode code={data.recoveryCode} />
+      <Button variant="primary block" onClick={() => onDone(data)}>I have saved it, continue</Button>
+    </AuthShell>
+  );
+}
+
 function useArrive() {
   const { signIn } = useSession();
   const navigate = useNavigate();
@@ -71,10 +82,12 @@ export function SignIn() {
 export function SignUp() {
   const { user } = useSession();
   const arrive = useArrive();
+  const [created, setCreated] = useState(null);
   if (user) return <Navigate to="/app" replace />;
+  if (created) return <SaveCode data={created} onDone={arrive} />;
   return (
     <AuthShell title="Create your workspace" lead="You will be its owner. Add your team in the next step." foot={<>Already have an account? <Link to="/signin">Sign in</Link></>}>
-      <Form block submit="Create workspace" onSubmit={async (v) => arrive(await api("POST", "/signup", { ...v, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }))}>
+      <Form block submit="Create workspace" onSubmit={async (v) => setCreated(await api("POST", "/signup", { ...v, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }))}>
         <Field label="Company name"><input name="company" autoComplete="organization" required minLength={2} maxLength={80} autoFocus /></Field>
         <Field label="Your name"><input name="name" autoComplete="name" required minLength={2} maxLength={80} /></Field>
         <Field label="Work email"><input name="email" type="email" autoComplete="username" required /></Field>
@@ -89,12 +102,14 @@ export function Invite() {
   const arrive = useArrive();
   const [invite, setInvite] = useState(null);
   const [error, setError] = useState("");
+  const [joined, setJoined] = useState(null);
   useEffect(() => { api("GET", `/invite/${token}`).then(setInvite, (e) => setError(e.message)); }, [token]);
+  if (joined) return <SaveCode data={joined} onDone={arrive} />;
   return (
     <AuthShell title={invite ? `Join ${invite.company}` : "Your invite"} lead={invite && `${invite.name}, choose a password for ${invite.email}.`} foot={<Link to="/signin">Go to sign in</Link>}>
       {error && <p className="form-error" role="alert">{error}</p>}
       {invite && (
-        <Form block submit="Set password and sign in" onSubmit={async (v) => arrive(await api("POST", `/invite/${token}`, v))}>
+        <Form block submit="Set password and sign in" onSubmit={async (v) => setJoined(await api("POST", `/invite/${token}`, v))}>
           <Password autoComplete="new-password" hint="At least 8 characters." />
         </Form>
       )}
@@ -104,12 +119,17 @@ export function Invite() {
 }
 
 export function Forgot() {
-  const navigate = useNavigate();
+  const arrive = useArrive();
+  const [done, setDone] = useState(null);
+  if (done) return <SaveCode data={done} onDone={arrive} />;
   return (
-    <AuthShell title="Reset your password" foot={<Link to="/signin">Back to sign in</Link>}>
-      <p>Password resets are handled inside your company. Ask a workspace admin to open your profile and choose <strong>Create sign-in link</strong>. The link lets you set a new password and works once, for seven days.</p>
-      <p className="muted">If you are the only owner, keep your password somewhere safe: nobody else can reset it for you.</p>
-      <Button variant="primary block" onClick={() => navigate("/signin")}>Back to sign in</Button>
+    <AuthShell title="Reset your password" lead="Use the recovery code you saved when you set up your account." foot={<Link to="/signin">Back to sign in</Link>}>
+      <Form block submit="Set new password and sign in" onSubmit={async (v) => setDone(await api("POST", "/reset", v))}>
+        <Field label="Work email"><input name="email" type="email" autoComplete="username" required autoFocus /></Field>
+        <Field label="Recovery code"><input name="code" autoComplete="off" spellCheck="false" required maxLength={40} /></Field>
+        <Password label="New password" autoComplete="new-password" hint="At least 8 characters." />
+      </Form>
+      <p className="muted">No code? Ask a workspace admin to open your profile and choose <strong>Create sign-in link</strong>. No email is sent: they pass the link to you themselves.</p>
     </AuthShell>
   );
 }

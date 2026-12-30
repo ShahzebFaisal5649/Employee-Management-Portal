@@ -1,5 +1,5 @@
 // Bump when statements are added. Every statement must be safe to run again.
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const SCHEMA = [
 `create table if not exists meta (id int primary key, version int not null)`,
 `create table if not exists orgs (
@@ -137,4 +137,5 @@ export const SCHEMA = [
   id serial primary key, org_id int not null references orgs(id) on delete cascade,
   asset_id int not null references assets(id) on delete cascade, what text not null,
   at timestamptz not null default now())`,
+`alter table users add column if not exists recovery_hash text`,
 ];

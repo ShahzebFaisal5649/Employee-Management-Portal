@@ -5,7 +5,7 @@ Attendance, leave, scheduling, expenses, equipment and payroll for a small or mi
 ![The landing page](docs/screenshots/landing.jpg)
 
 ## What it does
-- **Workspaces and accounts.** Company sign-up, invite links that set a password once, four roles (owner, admin, manager, employee), deactivation and an activity log.
+- **Workspaces and accounts.** Company sign-up, invite links that set a password once, four roles (owner, admin, manager, employee), password reset with a one-time recovery code, deactivation and an activity log.
 - **Office floor.** A three.js office with desks by department, painted walkways, meeting room, lounge, reception with a punch terminal and a wall clock showing the current time. It shows who is working, on a break, on leave or not in, with camera views, search and desk selection.
 - **Time.** Clock in, breaks and clock out with a split-flap timer, recovery of a forgotten clock out, a weekly timesheet, manual corrections and CSV export.
 - **Time correction requests.** Staff ask for a missed or wrong clock time to be fixed; their manager approves and the timesheet updates.
@@ -39,13 +39,13 @@ npm run build && npm start   # production build and API on http://localhost:5000
 | `PORT` | Port for `npm start`, default 5000. |
 
 ## Deploy
-On Vercel, connect a Postgres database so that `DATABASE_URL` is set, then deploy. All tables are created in the `hr` schema on the first request. Schema changes so far only add tables, and the step is safe to repeat. Without a database the site still loads and says that accounts are not available.
+On Vercel, connect a Postgres database so that `DATABASE_URL` is set, then deploy. All tables are created in the `hr` schema on the first request. Schema changes so far only add tables and one nullable column (`users.recovery_hash`), and the step is safe to repeat. Without a database the site still loads and says that accounts are not available.
 
 ## Security
-Passwords are hashed with scrypt. Sessions are random tokens in HttpOnly cookies, stored hashed. State-changing requests require a custom header, sign-in is rate limited, every query is scoped to the caller's workspace and role, salaries are visible only to admins and their owner, and receipts only to their owner, that person's manager and admins.
+Passwords are hashed with scrypt. Recovery codes are random, stored hashed and replaced after each use. Sessions are random tokens in HttpOnly cookies, stored hashed. State-changing requests require a custom header, sign-in is rate limited, every query is scoped to the caller's workspace and role, salaries are visible only to admins and their owner, and receipts only to their owner, that person's manager and admins.
 
 ## Limits
-- No email is sent: invite links are copied and sent by hand, and there is no self-service password reset.
+- No email is sent: invite links are copied and sent by hand. A forgotten password is reset with the recovery code shown when the account was set up (or made later under Your account); without it, an admin creates a new sign-in link.
 - Income tax and statutory contributions are not calculated, and no money is moved.
 - Files are stored in the database: documents up to 2 MB each (100 MB per workspace), receipts up to 1 MB each (100 MB per workspace).
 - Screens refresh by polling, not instantly.

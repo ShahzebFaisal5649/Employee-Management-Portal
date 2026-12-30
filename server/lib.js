@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { isDay } from "../shared/time.js";
 
@@ -25,6 +25,15 @@ export async function verifyPassword(password, stored) {
 
 export const newToken = () => randomBytes(32).toString("base64url");
 export const tokenHash = (t) => createHash("sha256").update(t).digest("hex");
+
+/* ---------- Recovery codes ---------- */
+
+// Shown to its owner once and stored only as a hash. No look-alike letters or digits.
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+export const newRecoveryCode = () =>
+  Array.from({ length: 16 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("").replace(/(.{4})(?=.)/g, "$1-");
+// Spacing, dashes and letter case do not matter when it is typed back.
+export const recoveryHash = (code) => tokenHash(String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, ""));
 
 /* ---------- Input validation ---------- */
 

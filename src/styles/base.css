@@ -122,3 +122,4 @@ fieldset { border: 0; display: grid; gap: 14px; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
 }
+.recovery code { display: block; padding: 12px; margin-bottom: 8px; background: var(--sunken); border: 1px dashed var(--line); border-radius: 9px; font-size: 18px; font-weight: 600; text-align: center; overflow-wrap: anywhere; user-select: all; }

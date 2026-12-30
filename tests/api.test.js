@@ -169,3 +169,38 @@ test("every table lives in the hr schema and migrating again is safe", async () 
   const rows = await db.query("select table_schema, count(*)::int as n from information_schema.tables where table_schema in ('hr','public') group by table_schema");
   assert.deepEqual(rows.map((r) => r.table_schema), ["hr"]);
 });
+
+test("a recovery code resets a forgotten password once", async () => {
+  const boss = client("r1"), visitor = client("r2"), email = "lost@example.com";
+  const made = (await boss("POST", "/signup", { company: "Recovery Co", name: "Lee Lost", email, password: "first-password" })).data;
+  assert.match(made.recoveryCode, /^([A-HJ-NP-Z2-9]{4}-){3}[A-HJ-NP-Z2-9]{4}$/);
+  assert.equal(made.user.has_recovery, true);
+  assert.equal((await boss("GET", "/me")).data.user.recovery_hash, undefined);
+  assert.equal((await visitor("POST", "/reset", { email, code: "AAAA-AAAA-AAAA-AAAA", password: "second-password" })).status, 400);
+  const typed = made.recoveryCode.toLowerCase().replaceAll("-", " ");
+  const reset = await visitor("POST", "/reset", { email, code: typed, password: "second-password" });
+  assert.equal(reset.status, 200);
+  assert.notEqual(reset.data.recoveryCode, made.recoveryCode);
+  assert.equal((await boss("GET", "/me")).data.user, null);
+  assert.equal((await client("r3")("POST", "/reset", { email, code: made.recoveryCode, password: "third-password" })).status, 400);
+  assert.equal((await client("r4")("POST", "/signin", { email, password: "second-password" })).status, 200);
+  assert.equal((await visitor("POST", "/recovery-code", { current: "wrong-password" })).status, 400);
+  const fresh = (await visitor("POST", "/recovery-code", { current: "second-password" })).data.recoveryCode;
+  assert.equal((await client("r5")("POST", "/reset", { email, code: reset.data.recoveryCode, password: "third-password" })).status, 400);
+  assert.equal((await client("r6")("POST", "/reset", { email, code: fresh, password: "third-password" })).status, 200);
+});
+
+test("a deactivated person cannot use a recovery code, and the column is added to an existing table", async () => {
+  const boss = client("s1"), worker = client("s2");
+  await boss("POST", "/signup", { company: "Gate Co", name: "Gina Gate", email: "gina@example.com", password: "a-long-password" });
+  const added = (await boss("POST", "/people", { name: "Del Gone", email: "del@example.com" })).data;
+  const joined = (await worker("POST", `/invite/${added.invite.split("/").pop()}`, { password: "del-password-1" })).data;
+  await boss("PATCH", `/people/${added.id}`, { status: "deactivated" });
+  assert.equal((await client("s3")("POST", "/reset", { email: "del@example.com", code: joined.recoveryCode, password: "del-password-2" })).status, 400);
+
+  await db.query("alter table users drop column recovery_hash");
+  await db.query("update meta set version=2");
+  await migrate(db);
+  const [row] = await db.query("select count(*)::int as n from users where recovery_hash is null");
+  assert.ok(row.n > 0);
+});
