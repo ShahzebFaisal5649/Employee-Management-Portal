@@ -77,7 +77,7 @@
 <h2 style="break-before: page; margin-top: 0">Data model</h2>
 <table>
   <tr><th>Tables</th><th>Contents</th></tr>
-  <tr><td>orgs, departments, users, sessions, invites, rate_limits</td><td>Workspaces, people, sign-in</td></tr>
+  <tr><td>orgs, departments, users, sessions, invites, rate_limits</td><td>Workspaces, people, sign-in (users hold a hash of the recovery code)</td></tr>
   <tr><td>attendance, breaks, time_requests</td><td>Clock records and correction requests</td></tr>
   <tr><td>leave_types, leave_requests, holidays</td><td>Time off</td></tr>
   <tr><td>shifts, shift_swaps</td><td>Rota and cover</td></tr>
@@ -91,7 +91,7 @@
 <p>All paths are under <code>/api</code>. Requests other than GET need the header <code>X-Requested-With: floorline</code>. Errors are returned as <code>{"error": "..."}</code> with status 400, 401, 403, 404, 409, 413, 429 or 503.</p>
 <table>
   <tr><th>Area</th><th>Routes</th></tr>
-  <tr><td>Accounts</td><td>POST signup, signin, signout, password; GET me; GET and POST invite/:token; PATCH profile</td></tr>
+  <tr><td>Accounts</td><td>POST signup, signin, signout, password, reset, recovery-code; GET me; GET and POST invite/:token; PATCH profile</td></tr>
   <tr><td>People</td><td>GET and POST people; GET, PATCH and DELETE people/:id; POST people/:id/invite</td></tr>
   <tr><td>Time</td><td>GET and POST clock; GET presence, timesheet; POST attendance; PATCH and DELETE attendance/:id</td></tr>
   <tr><td>Corrections</td><td>GET and POST corrections; POST corrections/:id/decide and /cancel</td></tr>
@@ -112,7 +112,7 @@ npm run build &amp;&amp; npm start   # http://localhost:5000</pre>
 <p>On Vercel, connect a Postgres database so that <code>DATABASE_URL</code> is set and deploy. Tables are created on the first request. Version 2 of the schema only adds tables (time_requests, shift_swaps, expenses, tasks, assets, asset_events), so the previous release keeps working against the same database.</p>
 
 <h2>QA results</h2>
-<p>Automated: 29 tests covering business rules, the API, the newer workflows and permissions (staff are refused on every admin route tried, anonymous callers on every private route, and another workspace cannot reach records). Lint and production build pass.</p>
+<p>Automated: 31 tests covering business rules, the API, the newer workflows and permissions (staff are refused on every admin route tried, anonymous callers on every private route, and another workspace cannot reach records). Lint and production build pass.</p>
 <p>In a browser: every public and signed-in page was opened as owner, manager and employee at 1280 and 390 pixels wide in a headless Chromium shell, checking for console errors and sideways scrolling.</p>
 <h3>Problems found and fixed in this release</h3>
 <ul>
@@ -129,7 +129,7 @@ npm run build &amp;&amp; npm start   # http://localhost:5000</pre>
 
 <h2>Known limits</h2>
 <ul>
-  <li>No email is sent. Invite links are copied and sent by hand; there is no self-service password reset.</li>
+  <li>No email is sent. Invite links are copied and sent by hand; a forgotten password is reset with a one-time recovery code, shown at sign-up, on accepting an invitation and after each reset. Without it an administrator makes a new sign-in link.</li>
   <li>Income tax and statutory contributions are not calculated and no money is moved.</li>
   <li>Documents (2 MB each) and receipts (1 MB each) are stored in the database, each with a 100 MB workspace limit.</li>
   <li>Screens refresh by polling rather than instantly.</li>
